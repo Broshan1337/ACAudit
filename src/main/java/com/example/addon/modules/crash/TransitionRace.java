@@ -8,13 +8,13 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Transition-Window Race
@@ -98,21 +98,21 @@ public class TransitionRace extends Module {
         if (windowRemaining <= 0) return;
         windowRemaining--;
 
-        var handler = mc.player.playerScreenHandler;
-        int syncId = handler.syncId;
-        int rev = handler.getRevision();
+        var handler = mc.player.inventoryMenu;
+        int syncId = handler.containerId;
+        int rev = handler.getStateId();
         int slots = handler.slots.size();
 
         for (int i = 0; i < burst.get(); i++) {
             if (clicks.get()) {
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                    syncId, rev, (short) (i % slots), (byte) 0, SlotActionType.QUICK_MOVE,
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                mc.player.connection.send(new ServerboundContainerClickPacket(
+                    syncId, rev, (short) (i % slots), (byte) 0, ContainerInput.QUICK_MOVE,
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
                 packetsSent++;
             }
             if (offhand.get()) {
-                mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                    PlayerActionC2SPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ORIGIN, Direction.DOWN));
+                mc.player.connection.send(new ServerboundPlayerActionPacket(
+                    ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN));
                 packetsSent++;
             }
         }
@@ -122,7 +122,7 @@ public class TransitionRace extends Module {
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
         gr.onReceive(event.packet);
-        if (event.packet instanceof PlayerRespawnS2CPacket) {
+        if (event.packet instanceof ClientboundRespawnPacket) {
             windowRemaining = windowTicks.get();
             transitions++;
             info("Transition #%d detected — racing the reinit for %d ticks.", transitions, windowTicks.get());

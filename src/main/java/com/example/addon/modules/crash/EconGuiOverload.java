@@ -9,9 +9,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Economy/GUI Processing Overload (transaction storm)
@@ -82,18 +82,18 @@ public class EconGuiOverload extends Module {
 
         int cmds = gr.scale(commandsPerTick.get());
         for (int i = 0; i < cmds; i++) {
-            mc.player.networkHandler.sendChatCommand(command.get().trim());
+            mc.player.connection.sendCommand(command.get().trim());
             packetsSent++;
         }
 
         if (GuiState.containerOpen(mc) && guiClicksPerTick.get() > 0) {
-            var handler = mc.player.currentScreenHandler;
-            int syncId = handler.syncId, rev = handler.getRevision();
+            var handler = mc.player.containerMenu;
+            int syncId = handler.containerId, rev = handler.getStateId();
             int clicks = gr.scale(guiClicksPerTick.get());
             for (int i = 0; i < clicks; i++) {
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                    syncId, rev, (short) (int) guiSlot.get(), (byte) 0, SlotActionType.PICKUP,
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                mc.player.connection.send(new ServerboundContainerClickPacket(
+                    syncId, rev, (short) (int) guiSlot.get(), (byte) 0, ContainerInput.PICKUP,
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
                 packetsSent++;
             }
         }

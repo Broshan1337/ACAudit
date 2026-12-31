@@ -75,7 +75,7 @@ public class TimerBalanceSoak extends Module {
 
         extra += driftPercent.get() / 100.0;
         while (extra >= 1.0) {
-            seq.groundFlag(mc.player.isOnGround()); // extra zero-movement flying packet — inflates the rate
+            seq.groundFlag(mc.player.onGround()); // extra zero-movement flying packet — inflates the rate
             extra -= 1.0;
             extraPackets++;
             obs.markSent();

@@ -1,9 +1,8 @@
 package com.example.addon.packet;
 
-import net.minecraft.network.packet.Packet;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
+import net.minecraft.network.protocol.Packet;
 
 /**
  * Per-type block list for the inspector. While {@code packet-inspector} is active, any

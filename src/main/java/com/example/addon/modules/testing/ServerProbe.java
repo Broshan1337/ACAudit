@@ -9,9 +9,9 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.network.packet.s2c.play.WorldTimeUpdateS2CPacket;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 
 /**
  * AUDIT: Server Probe
@@ -58,16 +58,16 @@ public class ServerProbe extends Module {
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
         inThisSec++;
-        if (event.packet instanceof WorldTimeUpdateS2CPacket) {
+        if (event.packet instanceof ClientboundSetTimePacket) {
             long now = System.currentTimeMillis();
             if (lastTimePacketMs != 0) {
                 long interval = now - lastTimePacketMs;
                 if (interval > 0) tps = Math.min(20.0, 20000.0 / interval);
             }
             lastTimePacketMs = now;
-        } else if (event.packet instanceof PlayerPositionLookS2CPacket) {
+        } else if (event.packet instanceof ClientboundPlayerPositionPacket) {
             setbacksThisSec++;
-        } else if (event.packet instanceof DisconnectS2CPacket dc) {
+        } else if (event.packet instanceof ClientboundDisconnectPacket dc) {
             warning("Disconnect: %s", dc.reason().getString());
         }
     }
@@ -91,8 +91,8 @@ public class ServerProbe extends Module {
     }
 
     private int getPing() {
-        if (mc.player == null || mc.getNetworkHandler() == null) return -1;
-        var e = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+        if (mc.player == null || mc.getConnection() == null) return -1;
+        var e = mc.getConnection().getPlayerInfo(mc.player.getUUID());
         return e == null ? -1 : e.getLatency();
     }
 

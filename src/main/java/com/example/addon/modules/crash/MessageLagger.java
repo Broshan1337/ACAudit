@@ -11,8 +11,7 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.player.PlayerEntity;
-
+import net.minecraft.world.entity.player.Player;
 import java.util.List;
 import java.util.Random;
 
@@ -98,10 +97,10 @@ public class MessageLagger extends Module {
         if (mc.player == null) return;
         ticksActive++;
         String message = generate();
-        if (whisper.get() && mc.world != null) {
-            List<? extends PlayerEntity> players = mc.world.getPlayers();
+        if (whisper.get() && mc.level != null) {
+            List<? extends Player> players = mc.level.players();
             if (players.isEmpty()) return;
-            PlayerEntity target = players.get(random.nextInt(players.size()));
+            Player target = players.get(random.nextInt(players.size()));
             ChatUtils.sendPlayerMsg("/msg " + target.getGameProfile().name() + " " + message);
         } else {
             ChatUtils.sendPlayerMsg(message);

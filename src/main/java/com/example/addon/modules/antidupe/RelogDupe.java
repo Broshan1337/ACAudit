@@ -10,15 +10,15 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.common.ClientOptionsC2SPacket;
-import net.minecraft.network.packet.c2s.common.SyncedClientOptions;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-import net.minecraft.text.Text;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.ServerboundClientInformationPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Relog / Combat-Log Dupe (save-on-quit ordering)
@@ -167,43 +167,43 @@ public class RelogDupe extends Module {
     private void performAction() {
         if (actionType.get() == ActionType.COMMAND) {
             info("Action: /%s", command.get());
-            mc.player.networkHandler.sendChatCommand(command.get());
+            mc.player.connection.sendCommand(command.get());
         } else {
             if (!GuiState.containerOpen(mc)) { warning("No container open."); return; }
-            int syncId = mc.player.currentScreenHandler.syncId;
-            int rev = mc.player.currentScreenHandler.getRevision();
+            int syncId = mc.player.containerMenu.containerId;
+            int rev = mc.player.containerMenu.getStateId();
             info("Action: THROW slot %d", slot.get());
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                syncId, rev, (short) (int) slot.get(), (byte) 1, SlotActionType.THROW,
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+            mc.player.connection.send(new ServerboundContainerClickPacket(
+                syncId, rev, (short) (int) slot.get(), (byte) 1, ContainerInput.THROW,
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
     }
 
     private void doDisconnect() {
         if (mc.player == null) return;
-        var nh = mc.player.networkHandler;
+        var nh = mc.player.connection;
 
         // Widen the save/rollback window with filler packets right before the disconnect.
         for (int i = 0; i < lagPackets.get(); i++) {
-            nh.sendPacket(new UpdateSelectedSlotC2SPacket(i % 9));
+            nh.send(new ServerboundSetCarriedItemPacket(i % 9));
             packetsSent++;
         }
 
         switch (method.get()) {
             case CLEAN_QUIT -> {
                 warning("Force-disconnecting now (CLEAN_QUIT).");
-                nh.getConnection().disconnect(Text.literal("ACAudit: relog-dupe test"));
+                nh.getConnection().disconnect(Component.literal("ACAudit: relog-dupe test"));
             }
             case INVALID_SLOT_KICK -> {
                 warning("Sending SetCarriedItem(-1) to force a server KICK (invalid slot).");
-                nh.sendPacket(new UpdateSelectedSlotC2SPacket(-1));
+                nh.send(new ServerboundSetCarriedItemPacket(-1));
                 packetsSent++;
             }
             case SETTINGS_FLOOD_KICK -> {
                 warning("Flooding client options to trip a server kick.");
                 for (int i = 0; i < Math.max(50, lagPackets.get()); i++) {
-                    nh.sendPacket(new ClientOptionsC2SPacket(SyncedClientOptions.createDefault()));
+                    nh.send(new ServerboundClientInformationPacket(ClientInformation.createDefault()));
                     packetsSent++;
                 }
             }
@@ -225,7 +225,7 @@ public class RelogDupe extends Module {
 
         // ON_TELEPORT: fire the action + disconnect the moment the server teleports us.
         if (autoTrigger.get() == AutoTrigger.ON_TELEPORT && !triggered && countdown < 0
-            && event.packet instanceof PlayerPositionLookS2CPacket && mc.player != null) {
+            && event.packet instanceof ClientboundPlayerPositionPacket && mc.player != null) {
             triggered = true;
             info("Teleport received — running action + disconnect.");
             performAction();
@@ -236,7 +236,7 @@ public class RelogDupe extends Module {
         }
 
         if (actionType.get() != ActionType.COMMAND) return;
-        if (!(event.packet instanceof GameMessageS2CPacket msg)) return;
+        if (!(event.packet instanceof ClientboundSystemChatPacket msg)) return;
         String text = msg.content().getString();
         if (!text.isBlank()) info("[Response to '/%s'] %s", command.get(), text);
     }

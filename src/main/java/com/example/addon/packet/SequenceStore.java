@@ -6,9 +6,8 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import net.minecraft.SharedConstants;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.network.packet.Packet;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.Packet;
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
@@ -63,7 +62,7 @@ public final class SequenceStore {
                              boolean versionMismatch, String savedVersion) {}
 
     private static File dir() {
-        File d = new File(MinecraftClient.getInstance().runDirectory, "config/acaudit/sequences");
+        File d = new File(Minecraft.getInstance().gameDirectory, "config/acaudit/sequences");
         d.mkdirs();
         return d;
     }
@@ -80,12 +79,12 @@ public final class SequenceStore {
         s.name = name;
         s.description = description;
         s.created = LocalDateTime.now().format(TS);
-        s.mcVersion = SharedConstants.getGameVersion().name();
+        s.mcVersion = SharedConstants.getCurrentVersion().name();
         s.tags = tags != null ? tags : new ArrayList<>();
         s.expectedVulnerable = expectedVulnerable == null ? "" : expectedVulnerable;
         s.expectedPatched = expectedPatched == null ? "" : expectedPatched;
-        var entry = MinecraftClient.getInstance().getCurrentServerEntry();
-        s.serverContext = entry != null ? entry.address : "unknown";
+        var entry = Minecraft.getInstance().getCurrentServer();
+        s.serverContext = entry != null ? entry.ip : "unknown";
         PlatformProbe pp = Modules.get().get(PlatformProbe.class);
         s.platform = pp != null && pp.getPlatform() != null ? pp.getPlatform() : "unknown";
         s.detectedPlugins = new ArrayList<>(DetectedPlugins.snapshot().keySet());
@@ -152,7 +151,7 @@ public final class SequenceStore {
     public static LoadResult toPackets(SavedSequence s) {
         List<Timed> items = new ArrayList<>();
         int wire = 0, refl = 0, skip = 0;
-        String current = SharedConstants.getGameVersion().name();
+        String current = SharedConstants.getCurrentVersion().name();
         boolean mismatch = s.mcVersion != null && !s.mcVersion.equals(current);
         for (SavedPacket sp : s.packets) {
             Packet<?> p = null;

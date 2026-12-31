@@ -10,10 +10,9 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -194,10 +193,10 @@ public class PreFlightCheck extends Module {
         if (mc.player == null) return;
         Set<String> flags = new LinkedHashSet<>();
         var inv = mc.player.getInventory();
-        for (int i = 0; i < inv.size(); i++) {
-            ItemStack s = inv.getStack(i);
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
             if (s.isEmpty()) continue;
-            Identifier id = Registries.ITEM.getId(s.getItem());
+            Identifier id = BuiltInRegistries.ITEM.getKey(s.getItem());
             String path = id.getPath();
             if (path.contains("shulker_box")) flags.add("shulker-race / nested-container vectors (shulker box present)");
             if (path.equals("writable_book") || path.equals("written_book") || path.equals("book_and_quill"))
@@ -221,7 +220,7 @@ public class PreFlightCheck extends Module {
     private void reportGui() {
         if (GuiState.containerOpen(mc))
             info("GUI: a container/shop GUI is OPEN (syncId %d) — GUI-gated vectors (gui-close-anomaly, gui-action-rotator, slot-* races, econ-gui-overload) can run now.",
-                mc.player.currentScreenHandler.syncId);
+                mc.player.containerMenu.containerId);
         else
             info("GUI: none open — open your shop/container GUI before running GUI-gated modules (or they will no-op / hit your own inventory).");
     }

@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 /**
  * AUDIT: Packet Step (bare Y-teleport without a jump arc)
@@ -75,13 +75,13 @@ public class PacketStep extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         ticksActive++;
         obs.tick();
 
         if (cooldown > 0) { cooldown--; }
 
-        boolean pressed = mc.options.jumpKey.isPressed();
+        boolean pressed = mc.options.keyJump.isDown();
         boolean fire = pressed && !wasPressed;
         wasPressed = pressed;
 
@@ -95,7 +95,7 @@ public class PacketStep extends Module {
             double jit = noise > 0 ? (Math.random() * 2 - 1) * noise : 0;
             y += stepHeight.get() + jit;
             boolean last = (i == count - 1);
-            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(
+            mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(
                 mc.player.getX(), y, mc.player.getZ(), last, false));
             packetsSent++;
         }

@@ -6,15 +6,15 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.SelectMerchantTradeC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Merchant Trade Fuzz (villager / custom-merchant trade selection)
  *
- * <p>{@link SelectMerchantTradeC2SPacket} carries just a trade index, and the server is supposed
+ * <p>{@link ServerboundSelectTradePacket} carries just a trade index, and the server is supposed
  * to validate it against the merchant's offer list and re-check stock/price at purchase time.
  * Custom-merchant plugins (server shops built on the villager UI) frequently trust the index and
  * read the result slot without re-validating — which opens two classic problems.
@@ -71,22 +71,22 @@ public class MerchantTradeFuzz extends Module {
     private void onTick(TickEvent.Pre event) {
         if (mc.player == null) return;
         if (!GuiState.containerOpen(mc)) { info("Open the merchant GUI first."); return; }
-        var nh = mc.player.networkHandler;
-        var handler = mc.player.currentScreenHandler;
-        int syncId = handler.syncId, rev = handler.getRevision();
+        var nh = mc.player.connection;
+        var handler = mc.player.containerMenu;
+        int syncId = handler.containerId, rev = handler.getStateId();
 
         for (int i = 0; i < perTick.get(); i++) {
             if (mode.get() == Mode.OOB_INDEX) {
                 int[] bad = { -1, -1000, Integer.MIN_VALUE, maxIndex.get() + 1, 1000, Integer.MAX_VALUE };
-                nh.sendPacket(new SelectMerchantTradeC2SPacket(bad[cycle % bad.length]));
+                nh.send(new ServerboundSelectTradePacket(bad[cycle % bad.length]));
                 cycle++;
                 packetsSent++;
             } else {
-                nh.sendPacket(new SelectMerchantTradeC2SPacket(cycle % (maxIndex.get() + 1)));
+                nh.send(new ServerboundSelectTradePacket(cycle % (maxIndex.get() + 1)));
                 packetsSent++;
                 if (takeResult.get()) {
-                    nh.sendPacket(new ClickSlotC2SPacket(syncId, rev, (short) RESULT_SLOT, (byte) 0,
-                        SlotActionType.QUICK_MOVE, new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                    nh.send(new ServerboundContainerClickPacket(syncId, rev, (short) RESULT_SLOT, (byte) 0,
+                        ContainerInput.QUICK_MOVE, new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
                     packetsSent++;
                 }
                 cycle++;

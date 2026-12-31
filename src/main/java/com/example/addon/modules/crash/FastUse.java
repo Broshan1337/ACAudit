@@ -10,7 +10,7 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.util.Hand;
+import net.minecraft.world.InteractionHand;
 
 /**
  * AUDIT: Fast-Use (item-use cooldown test)
@@ -72,11 +72,11 @@ public class FastUse extends Module {
     private void onTick(TickEvent.Pre event) {
         ticksActive++;
         gr.tick();
-        if (mc.player == null || mc.interactionManager == null) return;
+        if (mc.player == null || mc.gameMode == null) return;
         if (!cadence.shouldFire()) return;
-        Hand hand = offhand.get() ? Hand.OFF_HAND : Hand.MAIN_HAND;
+        InteractionHand hand = offhand.get() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
         for (int i = 0; i < usesPerTick.get(); i++) {
-            mc.interactionManager.interactItem(mc.player, hand);
+            mc.gameMode.useItem(mc.player, hand);
             packetsSent++;
         }
         gr.markFired();

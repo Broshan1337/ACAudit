@@ -11,8 +11,7 @@ import meteordevelopment.meteorclient.gui.widgets.input.WTextBox;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.MinecraftClient;
-
+import net.minecraft.client.Minecraft;
 import java.io.File;
 import java.util.List;
 
@@ -38,7 +37,7 @@ public class SequenceLibraryScreen extends WindowScreen {
         WDropdown<PacketInspectorScreen.Speed> sp = top.add(theme.dropdown(PacketInspectorScreen.Speed.values(), speed)).widget();
         sp.action = () -> speed = sp.get();
         WButton back = top.add(theme.button("Back to inspector")).widget();
-        back.action = () -> MinecraftClient.getInstance().setScreen(new PacketInspectorScreen());
+        back.action = () -> Minecraft.getInstance().gui.setScreen(new PacketInspectorScreen());
 
         List<SequenceStore.SavedSequence> all = SequenceStore.list();
         add(theme.label(all.size() + " saved sequence(s) in config/acaudit/sequences/."));
@@ -46,7 +45,7 @@ public class SequenceLibraryScreen extends WindowScreen {
         WTable t = add(theme.table()).expandX().widget();
         t.add(theme.label("name")); t.add(theme.label("date")); t.add(theme.label("mc"));
         t.add(theme.label("pkts")); t.add(theme.label("tags")); t.add(theme.label("")); t.row();
-        String current = net.minecraft.SharedConstants.getGameVersion().name();
+        String current = net.minecraft.SharedConstants.getCurrentVersion().name();
         for (SequenceStore.SavedSequence s : all) {
             t.add(theme.label(s.name));
             t.add(theme.label(s.created == null ? "" : s.created));

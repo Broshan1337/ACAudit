@@ -2,7 +2,7 @@ package com.example.addon.mixin;
 
 import com.example.addon.modules.movement.Timer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.client.render.RenderTickCounter;
+import net.minecraft.client.DeltaTracker;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -13,11 +13,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
  * processes per render frame. beginRenderTick returns how many ticks to run;
  * we scale that by the configured multiplier.
  */
-@Mixin(RenderTickCounter.Dynamic.class)
+@Mixin(DeltaTracker.Timer.class)
 public abstract class TimerMixin {
 
-    @Inject(method = "beginRenderTick(JZ)I", at = @At("RETURN"), cancellable = true)
-    private void onBeginRenderTick(long timeMillis, boolean tick, CallbackInfoReturnable<Integer> cir) {
+    @Inject(method = "advanceGameTime(J)I", at = @At("RETURN"), cancellable = true)
+    private void onAdvanceGameTime(long timeMillis, CallbackInfoReturnable<Integer> cir) {
         Timer timer = Modules.get().get(Timer.class);
         if (timer == null || !timer.isActive()) return;
 

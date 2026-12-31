@@ -9,8 +9,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import java.util.Locale;
 
 /**
@@ -108,7 +107,7 @@ public class CommandCooldownRace extends Module {
         switch (phase) {
             case BURST -> {
                 successThisTrial = cooldownThisTrial = 0;
-                for (int i = 0; i < burst.get(); i++) { mc.player.networkHandler.sendChatCommand(command.get().trim()); packetsSent++; }
+                for (int i = 0; i < burst.get(); i++) { mc.player.connection.sendCommand(command.get().trim()); packetsSent++; }
                 phase = Phase.LISTEN; phaseTick = 0;
             }
             case LISTEN -> {
@@ -132,7 +131,7 @@ public class CommandCooldownRace extends Module {
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
         if (phase != Phase.LISTEN) return;
-        if (!(event.packet instanceof GameMessageS2CPacket m)) return;
+        if (!(event.packet instanceof ClientboundSystemChatPacket m)) return;
         String text = m.content().getString().toLowerCase(Locale.ROOT);
         if (text.isBlank()) return;
         if (matchesAny(text, cooldownWords.get())) cooldownThisTrial++;

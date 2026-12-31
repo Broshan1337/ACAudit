@@ -7,11 +7,11 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.s2c.play.EntityPositionSyncS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
-import net.minecraft.util.Hand;
+import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.world.InteractionHand;
 
 /**
  * AUDIT: Reach World-State Race (combat ↔ entity-update timing probe)
@@ -80,11 +80,11 @@ public class ReachWorldStateRace extends Module {
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
         obs.onReceive(event.packet);
-        if (mc.player == null || mc.targetedEntity == null) return;
-        int targetId = mc.targetedEntity.getId();
+        if (mc.player == null || mc.crosshairPickEntity == null) return;
+        int targetId = mc.crosshairPickEntity.getId();
         boolean match = false;
-        if (event.packet instanceof EntityPositionSyncS2CPacket p && p.id() == targetId) match = true;
-        else if (velocityUpdates.get() && event.packet instanceof EntityVelocityUpdateS2CPacket v && v.getEntityId() == targetId) match = true;
+        if (event.packet instanceof ClientboundEntityPositionSyncPacket p && p.id() == targetId) match = true;
+        else if (velocityUpdates.get() && event.packet instanceof ClientboundSetEntityMotionPacket v && v.id() == targetId) match = true;
         if (match) fireQueued = true; // process on the next tick, on the game thread
     }
 
@@ -95,9 +95,9 @@ public class ReachWorldStateRace extends Module {
         obs.tick();
         if (cooldown > 0) cooldown--;
 
-        if (fireQueued && cooldown == 0 && mc.targetedEntity != null) {
-            mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
-            mc.player.networkHandler.sendPacket(PlayerInteractEntityC2SPacket.attack(mc.targetedEntity, mc.player.isSneaking()));
+        if (fireQueued && cooldown == 0 && mc.crosshairPickEntity != null) {
+            mc.player.connection.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+            mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundAttackPacket(mc.crosshairPickEntity.getId()));
             races++;
             cooldown = cooldownTicks.get();
             obs.markSent();

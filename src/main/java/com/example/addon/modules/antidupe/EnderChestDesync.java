@@ -10,10 +10,10 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-import net.minecraft.text.Text;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Ender Chest Desync Dupe
@@ -92,8 +92,8 @@ public class EnderChestDesync extends Module {
         wasPressed = p;
         if (!fire) return;
 
-        var handler = mc.player.currentScreenHandler;
-        if (handler == null || handler == mc.player.playerScreenHandler) {
+        var handler = mc.player.containerMenu;
+        if (handler == null || handler == mc.player.inventoryMenu) {
             warning("Open an ender chest first.");
             return;
         }
@@ -104,15 +104,15 @@ public class EnderChestDesync extends Module {
     }
 
     private void grabContents() {
-        var handler = mc.player.currentScreenHandler;
+        var handler = mc.player.containerMenu;
         int containerSlots = handler.slots.size() - 36; // player inv is the 36 trailing slots
         if (containerSlots <= 0) return;
-        int syncId = handler.syncId;
-        int rev = handler.getRevision();
+        int syncId = handler.containerId;
+        int rev = handler.getStateId();
         for (int i = 0; i < containerSlots; i++) {
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                syncId, rev, (short) i, (byte) 0, SlotActionType.QUICK_MOVE,
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+            mc.player.connection.send(new ServerboundContainerClickPacket(
+                syncId, rev, (short) i, (byte) 0, ContainerInput.QUICK_MOVE,
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
         info("Quick-moved %d ender slots.", containerSlots);
@@ -121,7 +121,7 @@ public class EnderChestDesync extends Module {
     private void doDisconnect() {
         if (mc.player == null) return;
         warning("Force-disconnecting now (enderchest-desync).");
-        mc.player.networkHandler.getConnection().disconnect(Text.literal("ACAudit: enderchest-desync test"));
+        mc.player.connection.getConnection().disconnect(Component.literal("ACAudit: enderchest-desync test"));
     }
 
     @Override

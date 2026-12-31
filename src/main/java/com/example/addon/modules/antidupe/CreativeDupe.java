@@ -8,8 +8,8 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.CreativeInventoryActionC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * AUDIT: Creative-Path Economy Bypass (axis 3 — packet layer vs plugin layer)
@@ -89,23 +89,23 @@ public class CreativeDupe extends Module {
         if (!window.shouldFire()) return;
 
         // Use the stack currently in the target slot as the template (so it is a real, sellable item).
-        ItemStack template = mc.player.getInventory().getStack(targetSlot.get() >= 36 && targetSlot.get() <= 44
+        ItemStack template = mc.player.getInventory().getItem(targetSlot.get() >= 36 && targetSlot.get() <= 44
             ? targetSlot.get() - 36 : 0);
         if (template.isEmpty()) { warning("Put a sellable item in the target slot first."); return; }
         ItemStack stack = template.copy();
         stack.setCount(count.get());
 
-        mc.player.networkHandler.sendPacket(new CreativeInventoryActionC2SPacket(targetSlot.get(), stack));
+        mc.player.connection.send(new ServerboundSetCreativeModeSlotPacket(targetSlot.get(), stack));
         packetsSent++;
         obs.markFired();
 
-        if (sell.get() && mc.player.currentScreenHandler != mc.player.playerScreenHandler) {
-            var h = mc.player.currentScreenHandler;
-            mc.player.networkHandler.sendPacket(new net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket(
-                h.syncId, h.getRevision(), (short) (int) targetSlot.get(), (byte) 0,
-                net.minecraft.screen.slot.SlotActionType.QUICK_MOVE,
+        if (sell.get() && mc.player.containerMenu != mc.player.inventoryMenu) {
+            var h = mc.player.containerMenu;
+            mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundContainerClickPacket(
+                h.containerId, h.getStateId(), (short) (int) targetSlot.get(), (byte) 0,
+                net.minecraft.world.inventory.ContainerInput.QUICK_MOVE,
                 new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>(),
-                net.minecraft.screen.sync.ItemStackHash.EMPTY));
+                net.minecraft.network.HashedStack.EMPTY));
             packetsSent++;
         }
     }

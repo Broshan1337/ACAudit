@@ -6,9 +6,8 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.common.CustomPayloadC2SPacket;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+import net.minecraft.resources.Identifier;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -42,9 +41,9 @@ public class PluginMessageProbe extends Module {
         BUNGEE_IP, BUNGEE_KICK, BUNGEE_MESSAGE, BUNGEE_MALFORMED, CHANNEL_REGISTER_SPAM
     }
 
-    public static final Identifier BUNGEE = Identifier.of("bungeecord", "main");
-    public static final Identifier REGISTER = Identifier.of("minecraft", "register");
-    public static final Identifier UNREGISTER = Identifier.of("minecraft", "unregister");
+    public static final Identifier BUNGEE = Identifier.fromNamespaceAndPath("bungeecord", "main");
+    public static final Identifier REGISTER = Identifier.fromNamespaceAndPath("minecraft", "register");
+    public static final Identifier UNREGISTER = Identifier.fromNamespaceAndPath("minecraft", "unregister");
 
     private final SettingGroup sgGeneral = this.settings.getDefaultGroup();
 
@@ -96,7 +95,7 @@ public class PluginMessageProbe extends Module {
     public void onActivate() { timer = 0; sent = 0; }
 
     private void sendBungee(byte[] body) {
-        mc.player.networkHandler.sendPacket(new CustomPayloadC2SPacket(new PluginChannelPayload(BUNGEE, body)));
+        mc.player.connection.send(new ServerboundCustomPayloadPacket(new PluginChannelPayload(BUNGEE, body)));
         sent++;
     }
 
@@ -137,7 +136,7 @@ public class PluginMessageProbe extends Module {
                 case CHANNEL_REGISTER_SPAM -> {
                     StringBuilder sb = new StringBuilder();
                     for (int i = 0; i < regCount.get(); i++) { if (i > 0) sb.append('\0'); sb.append("acaudit:c").append(i); }
-                    mc.player.networkHandler.sendPacket(new CustomPayloadC2SPacket(
+                    mc.player.connection.send(new ServerboundCustomPayloadPacket(
                         new PluginChannelPayload(REGISTER, sb.toString().getBytes(StandardCharsets.UTF_8))));
                     sent++;
                 }

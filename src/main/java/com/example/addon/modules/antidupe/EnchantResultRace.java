@@ -12,10 +12,10 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ButtonClickC2SPacket;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Enchant Result Race (enchant-before-options-generate)
@@ -28,7 +28,7 @@ import net.minecraft.screen.sync.ItemStackHash;
  * enchantable.
  *
  * <p>This shift-clicks a fresh item from your inventory into the enchant slot and, in the
- * same tick, sends a {@link ButtonClickC2SPacket} selecting an enchant option — the exact
+ * same tick, sends a {@link ServerboundContainerButtonClickPacket} selecting an enchant option — the exact
  * change-then-pick race. It grades the result via {@link DupeObserver} (item delta +
  * server messages / resyncs).
  *
@@ -108,18 +108,18 @@ public class EnchantResultRace extends Module {
         else { boolean p = key.get().isPressed(); fire = p && !wasPressed; wasPressed = p; }
         if (!fire) return;
 
-        var handler = mc.player.currentScreenHandler;
-        int syncId = handler.syncId;
-        int rev = handler.getRevision();
+        var handler = mc.player.containerMenu;
+        int syncId = handler.containerId;
+        int rev = handler.getStateId();
 
         for (int i = 0; i < attempts.get(); i++) {
             if (pickBeforeSwap.get()) {
-                mc.player.networkHandler.sendPacket(new ButtonClickC2SPacket(syncId, enchantButton.get()));
+                mc.player.connection.send(new ServerboundContainerButtonClickPacket(syncId, enchantButton.get()));
                 packetsSent++;
                 sendSwap(syncId, rev);
             } else {
                 sendSwap(syncId, rev);
-                mc.player.networkHandler.sendPacket(new ButtonClickC2SPacket(syncId, enchantButton.get()));
+                mc.player.connection.send(new ServerboundContainerButtonClickPacket(syncId, enchantButton.get()));
                 packetsSent++;
             }
         }
@@ -130,9 +130,9 @@ public class EnchantResultRace extends Module {
 
     private void sendSwap(int syncId, int rev) {
         // Shift-move the item from an inventory slot into the enchant slot, changing the item under the options.
-        mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-            syncId, rev, (short) (int) swapFromSlot.get(), (byte) 0, SlotActionType.QUICK_MOVE,
-            new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+        mc.player.connection.send(new ServerboundContainerClickPacket(
+            syncId, rev, (short) (int) swapFromSlot.get(), (byte) 0, ContainerInput.QUICK_MOVE,
+            new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
         packetsSent++;
     }
 

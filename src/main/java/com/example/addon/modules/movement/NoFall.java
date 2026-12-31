@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 /**
  * AUDIT: NoFall (spoof-ground)
@@ -87,13 +87,13 @@ public class NoFall extends Module {
         ticksActive++;
         obs.tick();
 
-        boolean onGround = mc.player.isOnGround();
+        boolean onGround = mc.player.onGround();
         if (!wasOnGround && onGround) { fired = false; intervalCounter = 0; }
         wasOnGround = onGround;
 
         if (onGround) return;
         if (mc.player.fallDistance <= minFall.get()) return;
-        if (mc.player.getVelocity().y >= 0) return;
+        if (mc.player.getDeltaMovement().y >= 0) return;
 
         if (oneShot.get()) {
             if (fired) return;
@@ -105,7 +105,7 @@ public class NoFall extends Module {
         }
 
         double y = snapToFloor.get() ? Math.floor(mc.player.getY()) : mc.player.getY();
-        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(
+        mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(
             mc.player.getX(), y, mc.player.getZ(), true, mc.player.horizontalCollision));
         packetsSent++;
         obs.markSent();

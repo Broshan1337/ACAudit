@@ -7,9 +7,9 @@ import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket;
-import net.minecraft.network.packet.s2c.play.UnloadChunkS2CPacket;
+import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 
 /**
  * Shared state-transition window (review axis 2: exploit states the plugin
@@ -64,9 +64,9 @@ public final class StateWindow {
     /** Forward received packets; opens the window on a matching transition. */
     public void onReceive(Object packet) {
         switch (trigger.get()) {
-            case TELEPORT     -> { if (packet instanceof PlayerPositionLookS2CPacket) open(); }
-            case DIMENSION    -> { if (packet instanceof PlayerRespawnS2CPacket) open(); }
-            case CHUNK_UNLOAD -> { if (packet instanceof UnloadChunkS2CPacket) open(); }
+            case TELEPORT     -> { if (packet instanceof ClientboundPlayerPositionPacket) open(); }
+            case DIMENSION    -> { if (packet instanceof ClientboundRespawnPacket) open(); }
+            case CHUNK_UNLOAD -> { if (packet instanceof ClientboundForgetLevelChunkPacket) open(); }
             default -> {}
         }
     }

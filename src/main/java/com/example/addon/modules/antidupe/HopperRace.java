@@ -9,11 +9,11 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.s2c.play.InventoryS2CPacket;
-import net.minecraft.network.packet.s2c.play.ScreenHandlerSlotUpdateS2CPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Hopper Transfer Race
@@ -82,26 +82,26 @@ public class HopperRace extends Module {
         ticksActive++;
         hopperTick++;
         obs.tick();
-        if (mc.player == null || mc.player.currentScreenHandler == null
-            || mc.player.currentScreenHandler == mc.player.playerScreenHandler) {
+        if (mc.player == null || mc.player.containerMenu == null
+            || mc.player.containerMenu == mc.player.inventoryMenu) {
             if (isActive()) warning("Open a hopper GUI first.");
             return;
         }
         // Only fire on the tick aligned to the hopper's 8-tick transfer cycle
         if ((hopperTick + phaseOffset.get()) % 8 != 0) return;
 
-        var handler = mc.player.currentScreenHandler;
-        int syncId = handler.syncId;
-        int rev = handler.getRevision();
+        var handler = mc.player.containerMenu;
+        int syncId = handler.containerId;
+        int rev = handler.getStateId();
         // Hopper has 5 slots (0-4); cycle through them
         int hopperSlots = Math.min(5, handler.slots.size() - 36);
-        SlotActionType action = quickMove.get() ? SlotActionType.QUICK_MOVE : SlotActionType.PICKUP;
+        ContainerInput action = quickMove.get() ? ContainerInput.QUICK_MOVE : ContainerInput.PICKUP;
 
         for (int i = 0; i < clicksPerTick.get(); i++) {
             int slot = i % hopperSlots;
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
+            mc.player.connection.send(new ServerboundContainerClickPacket(
                 syncId, rev, (short) slot, (byte) 0, action,
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
         obs.markFired();
@@ -119,10 +119,10 @@ public class HopperRace extends Module {
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
         obs.onReceive(event.packet);
-        if (event.packet instanceof ScreenHandlerSlotUpdateS2CPacket p)
-            info("Server updated slot %d → %s (syncId %d)", p.getSlot(), p.getStack().getName().getString(), p.getSyncId());
-        else if (event.packet instanceof InventoryS2CPacket p)
-            info("Server resynced inventory (syncId %d, %d slots)", p.syncId(), p.contents().size());
+        if (event.packet instanceof ClientboundContainerSetSlotPacket p)
+            info("Server updated slot %d → %s (syncId %d)", p.getSlot(), p.getItem().getHoverName().getString(), p.getContainerId());
+        else if (event.packet instanceof ClientboundContainerSetContentPacket p)
+            info("Server resynced inventory (syncId %d, %d slots)", p.containerId(), p.items().size());
     }
 
     @EventHandler

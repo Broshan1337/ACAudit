@@ -1,6 +1,6 @@
 # ACAudit
 
-A [Meteor Client](https://meteorclient.com/) addon for **auditing your own Minecraft server's anti-cheat and stability** on Minecraft **1.21.11**.
+A [Meteor Client](https://meteorclient.com/) addon for **auditing your own Minecraft server's anti-cheat and stability** on Minecraft **26.2**.
 
 ACAudit bundles the movement cheats, dupe/economy probes, malformed-packet stress tests, and a resilience test harness that a server operator needs to answer one question: *does my anti-cheat actually catch what it claims to, and does my server stay up under abusive input?* Every module is paired with the detection or hardening signal it is meant to expose, so a failed catch points directly at the fix.
 
@@ -279,15 +279,15 @@ Some real Paper surfaces are **not client-observable**, so ACAudit documents the
 
 ## Building
 
-Requires JDK 21 (the build targets Java 21 bytecode).
+Requires JDK 25 (the build targets Java 25 bytecode).
 
 ```bash
 ./gradlew build
 ```
 
-Output: `build/libs/acaudit-0.1.0.jar`. Drop it into your `mods` folder alongside Meteor Client for 1.21.11.
+Output: `build/libs/acaudit-0.1.0.jar`. Drop it into your `mods` folder alongside Meteor Client for 26.2.
 
-**Stack:** Minecraft 1.21.11 · Meteor `1.21.11-SNAPSHOT` · Fabric Loader 0.18.2 · Loom 1.14 · Yarn `1.21.11+build.3` (v2) · Gradle 9.2.0.
+**Stack:** Minecraft 26.2 · Meteor `26.2-SNAPSHOT` · Fabric Loader 0.20.1 · Loom 1.20-SNAPSHOT (`net.fabricmc.fabric-loom`, unobfuscated — no mappings) · Fabric API `0.161.2+26.2` · Gradle 9.9.4.
 
 ---
 

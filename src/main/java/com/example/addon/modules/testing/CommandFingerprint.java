@@ -9,9 +9,8 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
-import net.minecraft.network.packet.s2c.play.CommandSuggestionsS2CPacket;
-
+import net.minecraft.network.protocol.game.ClientboundCommandSuggestionsPacket;
+import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -78,14 +77,14 @@ public class CommandFingerprint extends Module {
         if (sweepAlphabet.get()) { partial = "/" + (char) ('a' + (sweepIdx % 26)); sweepIdx++; }
         else partial = prefix.get();
 
-        mc.player.networkHandler.sendPacket(new RequestCommandCompletionsC2SPacket(completionId++, partial));
+        mc.player.connection.send(new ServerboundCommandSuggestionPacket(completionId++, partial));
     }
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (!(event.packet instanceof CommandSuggestionsS2CPacket s)) return;
+        if (!(event.packet instanceof ClientboundCommandSuggestionsPacket s)) return;
         int before = discovered.size();
-        for (Suggestion sug : s.getSuggestions().getList()) {
+        for (Suggestion sug : s.toSuggestions().getList()) {
             String t = sug.getText();
             if (discovered.add(t)) {
                 // Highlight namespaced aliases (the strongest plugin tell) and record

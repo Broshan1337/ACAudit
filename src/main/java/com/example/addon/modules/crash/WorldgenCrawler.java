@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 /**
  * AUDIT: Worldgen Crawler (Paper async-chunk / synchronous-generation overload)
@@ -104,7 +104,7 @@ public class WorldgenCrawler extends Module {
                 }
             }
             if (!keepY.get()) y = mc.player.getY();
-            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(cx, y, cz, true, false));
+            mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(cx, y, cz, true, false));
             packetsSent++;
         }
         gr.markFired();

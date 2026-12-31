@@ -7,10 +7,10 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.AdvancementTabC2SPacket;
-import net.minecraft.network.packet.c2s.play.CraftRequestC2SPacket;
-import net.minecraft.recipe.NetworkRecipeId;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.protocol.game.ServerboundPlaceRecipePacket;
+import net.minecraft.network.protocol.game.ServerboundSeenAdvancementsPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.crafting.display.RecipeDisplayId;
 
 /**
  * AUDIT: Recipe/Advancement Fuzz (low-attention C2S surfaces)
@@ -64,15 +64,15 @@ public class RecipeAdvancementFuzz extends Module {
         gr.tick();
         if (!cadence.shouldFire()) return;
 
-        int syncId = mc.player.currentScreenHandler.syncId;
+        int syncId = mc.player.containerMenu.containerId;
         for (int i = 0; i < packets.get(); i++) {
             boolean craft = mode.get() == Mode.CRAFT_GARBAGE || (mode.get() == Mode.BOTH && (n % 2 == 0));
             if (craft) {
                 int id = switch (n % 4) { case 0 -> Integer.MAX_VALUE; case 1 -> -1; case 2 -> Integer.MIN_VALUE; default -> 999999; };
-                mc.player.networkHandler.sendPacket(new CraftRequestC2SPacket(syncId, new NetworkRecipeId(id), n % 2 == 0));
+                mc.player.connection.send(new ServerboundPlaceRecipePacket(syncId, new RecipeDisplayId(id), n % 2 == 0));
             } else {
-                mc.player.networkHandler.sendPacket(new AdvancementTabC2SPacket(
-                    AdvancementTabC2SPacket.Action.OPENED_TAB, Identifier.of("acaudit", "tab" + n)));
+                mc.player.connection.send(new ServerboundSeenAdvancementsPacket(
+                    ServerboundSeenAdvancementsPacket.Action.OPENED_TAB, Identifier.fromNamespaceAndPath("acaudit", "tab" + n)));
             }
             n++;
         }

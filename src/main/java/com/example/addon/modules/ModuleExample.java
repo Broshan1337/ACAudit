@@ -11,8 +11,8 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
 
 public class ModuleExample extends Module {
     private final SettingGroup sgGeneral = this.settings.getDefaultGroup();
@@ -39,9 +39,9 @@ public class ModuleExample extends Module {
 
     @EventHandler
     private void onRender3d(Render3DEvent event) {
-        Box marker = new Box(BlockPos.ORIGIN);
+        AABB marker = new AABB(BlockPos.ZERO);
         double s = scale.get();
-        marker = marker.expand(s * marker.getLengthX(), s * marker.getLengthY(), s * marker.getLengthZ());
+        marker = marker.inflate(s * marker.getXsize(), s * marker.getYsize(), s * marker.getZsize());
         event.renderer.box(marker, color.get(), color.get(), ShapeMode.Both, 0);
     }
 }

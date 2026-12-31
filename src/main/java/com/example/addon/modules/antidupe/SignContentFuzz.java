@@ -8,10 +8,10 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.UpdateSignC2SPacket;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundSignUpdatePacket;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 /**
  * AUDIT: Sign Content Fuzz (sign-shop / sign-parsing plugins)
@@ -104,14 +104,14 @@ public class SignContentFuzz extends Module {
         obs.tick();
         if (timer > 0) { timer--; return; }
 
-        if (!(mc.crosshairTarget instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+        if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
             warning("Look at the sign you are editing.");
             timer = delayTicks.get();
             return;
         }
         BlockPos pos = hit.getBlockPos();
         String n = values[index % values.length];
-        mc.player.networkHandler.sendPacket(new UpdateSignC2SPacket(pos, true,
+        mc.player.connection.send(new ServerboundSignUpdatePacket(pos, true,
             line0.get().replace("{n}", n), line1.get().replace("{n}", n),
             line2.get().replace("{n}", n), line3.get().replace("{n}", n)));
         info("[%d/%d] sign @ %s line value '%s'", (index % values.length) + 1, values.length, pos.toShortString(), n);

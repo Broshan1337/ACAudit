@@ -1,13 +1,12 @@
 package com.example.addon.packet;
 
-import net.minecraft.network.packet.Packet;
-
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.network.protocol.Packet;
 
 /**
  * Reflective read/edit of Minecraft packets for the inspector.
@@ -43,7 +42,7 @@ public final class PacketDump {
     public static String displayName(Packet<?> p, boolean outbound) {
         if (p == null) return "null";
         try {
-            var pt = p.getPacketType();
+            var pt = p.type();
             if (pt != null && pt.id() != null) {
                 String name = (outbound ? "Serverbound" : "Clientbound") + camel(pt.id().getPath());
                 String ch = channelOf(p);
@@ -55,10 +54,10 @@ public final class PacketDump {
 
     private static String channelOf(Packet<?> p) {
         try {
-            if (p instanceof net.minecraft.network.packet.c2s.common.CustomPayloadC2SPacket c)
-                return c.payload().getId().id().toString();
-            if (p instanceof net.minecraft.network.packet.s2c.common.CustomPayloadS2CPacket c)
-                return c.payload().getId().id().toString();
+            if (p instanceof net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket c)
+                return c.payload().type().id().toString();
+            if (p instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket c)
+                return c.payload().type().id().toString();
         } catch (Throwable ignored) {}
         return null;
     }

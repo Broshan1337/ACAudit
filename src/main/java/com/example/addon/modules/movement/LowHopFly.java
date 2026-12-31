@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 /**
  * AUDIT: Low-Hop Fly (onGround=true while airborne)
@@ -81,19 +81,19 @@ public class LowHopFly extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         ticksActive++;
         obs.tick();
-        mc.player.setVelocity(mc.player.getVelocity().x, 0.0, mc.player.getVelocity().z);
+        mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 0.0, mc.player.getDeltaMovement().z);
 
         double noise = surfaceNoise.get();
         double sendY = targetY + (noise > 0 ? (Math.random() * 2 - 1) * noise : 0);
         double cx = mc.player.getX(), cz = mc.player.getZ();
-        mc.player.setPosition(cx, sendY, cz);
+        mc.player.setPos(cx, sendY, cz);
 
         if (skipUnchanged.get() && !Double.isNaN(lastX) && cx == lastX && cz == lastZ) return;
 
-        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(
+        mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(
             cx, sendY, cz, true, mc.player.horizontalCollision));
         packetsSent++;
         obs.markSent();

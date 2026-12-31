@@ -8,15 +8,15 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Packet Order Chaos
@@ -98,30 +98,30 @@ public class PacketOrderChaos extends Module {
 
             if (wrongSyncId.get()) {
                 // Click a slot on a container the server never sent us
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                    fakeSyncId, 0, (short) 0, (byte) 0, SlotActionType.PICKUP,
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                mc.player.connection.send(new ServerboundContainerClickPacket(
+                    fakeSyncId, 0, (short) 0, (byte) 0, ContainerInput.PICKUP,
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
             }
             if (closeBeforeClick.get()) {
-                mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(fakeSyncId));
+                mc.player.connection.send(new ServerboundContainerClosePacket(fakeSyncId));
             packetsSent++;
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                    fakeSyncId, 0, (short) 1, (byte) 0, SlotActionType.QUICK_MOVE,
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                mc.player.connection.send(new ServerboundContainerClickPacket(
+                    fakeSyncId, 0, (short) 1, (byte) 0, ContainerInput.QUICK_MOVE,
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
             }
             if (breakWithoutStart.get()) {
                 // STOP without a matching START
-                mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                    PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, BlockPos.ORIGIN, Direction.UP));
+                mc.player.connection.send(new ServerboundPlayerActionPacket(
+                    ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, BlockPos.ZERO, Direction.UP));
             packetsSent++;
             }
             if (swingBeforeAttack.get()) {
                 // Swing without attacking (just fills the pipeline)
-                mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
+                mc.player.connection.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
             packetsSent++;
-                mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.OFF_HAND));
+                mc.player.connection.send(new ServerboundSwingPacket(InteractionHand.OFF_HAND));
             packetsSent++;
             }
         }

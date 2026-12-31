@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClientStatusC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 
 /**
  * AUDIT: Statistics Request Flood (asymmetric serialize cost)
@@ -71,7 +71,7 @@ public class StatsRequestFlood extends Module {
         if (!cadence.shouldFire()) return;
 
         for (int i = 0; i < perTick.get(); i++) {
-            mc.player.networkHandler.sendPacket(new ClientStatusC2SPacket(ClientStatusC2SPacket.Mode.REQUEST_STATS));
+            mc.player.connection.send(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.REQUEST_STATS));
             packetsSent++;
         }
         gr.markFired();

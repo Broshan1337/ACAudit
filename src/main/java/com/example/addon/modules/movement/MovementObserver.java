@@ -6,11 +6,10 @@ import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.util.math.Vec3d;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -48,7 +47,7 @@ import java.util.function.Consumer;
  * markSent / onReceive / onKick and prints report().
  */
 public final class MovementObserver {
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
 
     private final Setting<Boolean> observe;
     private final Setting<Integer> window;
@@ -62,7 +61,7 @@ public final class MovementObserver {
 
     private double maxCorrection, totalCorrection;
     private int corrections;
-    private Vec3d lastAuthoritativePos;
+    private Vec3 lastAuthoritativePos;
 
     private ServerHealthMonitor health;
     private double minTps = 20.0;
@@ -131,15 +130,15 @@ public final class MovementObserver {
 
     public void onReceive(Object packet) {
         if (!observe.get()) return;
-        if (packet instanceof DisconnectS2CPacket d) {
+        if (packet instanceof ClientboundDisconnectPacket d) {
             kicked = true; kickReason = d.reason().getString();
-        } else if (packet instanceof PlayerPositionLookS2CPacket p) {
+        } else if (packet instanceof ClientboundPlayerPositionPacket p) {
             setbacks++;
             if (awaitingEcho) sawSetbackThisWindow = true;
             // Correction magnitude: how far the server moved us from where we reported.
             if (mc.player != null && p.relatives().isEmpty()) {
-                Vec3d authoritative = p.change().position();
-                Vec3d here = new Vec3d(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+                Vec3 authoritative = p.change().position();
+                Vec3 here = new Vec3(mc.player.getX(), mc.player.getY(), mc.player.getZ());
                 double d = here.distanceTo(authoritative);
                 if (d > 0) {
                     corrections++;
@@ -153,7 +152,7 @@ public final class MovementObserver {
 
     public void onKick() { kicked = true; }
 
-    public Vec3d lastAuthoritativePos() { return lastAuthoritativePos; }
+    public Vec3 lastAuthoritativePos() { return lastAuthoritativePos; }
 
     public void report(Consumer<String> printer) {
         if (!observe.get()) return;

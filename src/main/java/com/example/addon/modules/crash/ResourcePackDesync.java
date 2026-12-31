@@ -7,8 +7,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.common.ResourcePackStatusC2SPacket;
-
+import net.minecraft.network.protocol.common.ServerboundResourcePackPacket;
 import java.util.UUID;
 
 /**
@@ -41,8 +40,8 @@ import java.util.UUID;
 public class ResourcePackDesync extends Module {
     public enum Mode { FORGE_LOADED, CONTRADICTORY, ALL_STATUSES }
 
-    private static final ResourcePackStatusC2SPacket.Status[] STATUSES =
-        ResourcePackStatusC2SPacket.Status.values();
+    private static final ServerboundResourcePackPacket.Action[] STATUSES =
+        ServerboundResourcePackPacket.Action.values();
 
     private final SettingGroup sgGeneral = this.settings.getDefaultGroup();
 
@@ -99,13 +98,13 @@ public class ResourcePackDesync extends Module {
         for (int i = 0; i < perTick.get(); i++) {
             switch (mode.get()) {
                 case FORGE_LOADED ->
-                    send(ResourcePackStatusC2SPacket.Status.SUCCESSFULLY_LOADED);
+                    send(ServerboundResourcePackPacket.Action.SUCCESSFULLY_LOADED);
                 case CONTRADICTORY -> {
                     // claim success, then immediately claim it failed/declined for the same id
                     UUID u = id();
-                    sendFor(u, ResourcePackStatusC2SPacket.Status.SUCCESSFULLY_LOADED);
-                    sendFor(u, ResourcePackStatusC2SPacket.Status.DECLINED);
-                    sendFor(u, ResourcePackStatusC2SPacket.Status.FAILED_DOWNLOAD);
+                    sendFor(u, ServerboundResourcePackPacket.Action.SUCCESSFULLY_LOADED);
+                    sendFor(u, ServerboundResourcePackPacket.Action.DECLINED);
+                    sendFor(u, ServerboundResourcePackPacket.Action.FAILED_DOWNLOAD);
                 }
                 case ALL_STATUSES -> {
                     send(STATUSES[statusIdx % STATUSES.length]);
@@ -117,10 +116,10 @@ public class ResourcePackDesync extends Module {
         TestCadence.sendLegit(mc.player, cadence.legitRatio());
     }
 
-    private void send(ResourcePackStatusC2SPacket.Status status) { sendFor(id(), status); }
+    private void send(ServerboundResourcePackPacket.Action status) { sendFor(id(), status); }
 
-    private void sendFor(UUID u, ResourcePackStatusC2SPacket.Status status) {
-        mc.player.networkHandler.sendPacket(new ResourcePackStatusC2SPacket(u, status));
+    private void sendFor(UUID u, ServerboundResourcePackPacket.Action status) {
+        mc.player.connection.send(new ServerboundResourcePackPacket(u, status));
         packetsSent++;
     }
 

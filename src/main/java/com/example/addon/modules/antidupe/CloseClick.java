@@ -10,10 +10,10 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Close-Click (simultaneous)
@@ -95,32 +95,32 @@ public class CloseClick extends Module {
         wasPressed = p;
         if (!fire) return;
 
-        int syncId = mc.player.currentScreenHandler.syncId;
-        int rev = mc.player.currentScreenHandler.getRevision();
-        SlotActionType act = switch (action.get()) {
-            case PICKUP -> SlotActionType.PICKUP;
-            case QUICK_MOVE -> SlotActionType.QUICK_MOVE;
-            case THROW -> SlotActionType.THROW;
+        int syncId = mc.player.containerMenu.containerId;
+        int rev = mc.player.containerMenu.getStateId();
+        ContainerInput act = switch (action.get()) {
+            case PICKUP -> ContainerInput.PICKUP;
+            case QUICK_MOVE -> ContainerInput.QUICK_MOVE;
+            case THROW -> ContainerInput.THROW;
         };
-        CloseHandledScreenC2SPacket close = new CloseHandledScreenC2SPacket(syncId);
+        ServerboundContainerClosePacket close = new ServerboundContainerClosePacket(syncId);
 
         if (order.get() == Order.CLOSE_THEN_CLICK) {
-            mc.player.networkHandler.sendPacket(close);
+            mc.player.connection.send(close);
             packetsSent++;
             for (int i = 0; i < burst.get(); i++) {
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
+                mc.player.connection.send(new ServerboundContainerClickPacket(
                     syncId, rev, (short) (int) slot.get(), (byte) 0, act,
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
                 packetsSent++;
             }
         } else {
             for (int i = 0; i < burst.get(); i++) {
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
+                mc.player.connection.send(new ServerboundContainerClickPacket(
                     syncId, rev, (short) (int) slot.get(), (byte) 0, act,
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
                 packetsSent++;
             }
-            mc.player.networkHandler.sendPacket(close);
+            mc.player.connection.send(close);
             packetsSent++;
         }
         obs.markFired();

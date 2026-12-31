@@ -7,11 +7,10 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,7 +25,7 @@ import java.util.List;
  * or teleport.
  *
  * <p>The player moves NORMALLY (you drive; this module does not cheat). It measures the server's
- * reaction — position SETBACKS ({@link PlayerPositionLookS2CPacket}) and AC flag messages — and
+ * reaction — position SETBACKS ({@link ClientboundPlayerPositionPacket}) and AC flag messages — and
  * optionally induces REALISTIC, in-spec adversity to see whether legitimate play survives it:
  * <ul>
  *   <li>{@code PASSIVE} — no interference; just count setbacks + flags while you play normally. A
@@ -93,7 +92,7 @@ public class FalsePositiveAudit extends Module {
     @EventHandler
     private void onSend(PacketEvent.Send event) {
         if (mode.get() == Mode.PASSIVE) return;
-        if (!(event.packet instanceof PlayerMoveC2SPacket)) return;
+        if (!(event.packet instanceof ServerboundMovePlayerPacket)) return;
         // Buffer legitimate movement to release later (jitter or stall).
         queue.add(event.packet);
         lastEvent = event;
@@ -130,18 +129,18 @@ public class FalsePositiveAudit extends Module {
         if (queue.isEmpty()) return;
         for (Packet<?> p : queue) {
             if (lastEvent != null) lastEvent.sendSilently(p);
-            else mc.player.networkHandler.getConnection().send(p);
+            else mc.player.connection.getConnection().send(p);
         }
         queue.clear();
     }
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (event.packet instanceof PlayerPositionLookS2CPacket) {
+        if (event.packet instanceof ClientboundPlayerPositionPacket) {
             setbacks++;
             if (postReleaseWindow > 0) { setbacksAfterRelease++;
                 warning("SETBACK right after a legal catch-up burst — candidate FALSE POSITIVE."); }
-        } else if (event.packet instanceof GameMessageS2CPacket m) {
+        } else if (event.packet instanceof ClientboundSystemChatPacket m) {
             String t = m.content().getString().toLowerCase();
             for (String kw : flagKeywords.get().split(",")) {
                 String k = kw.trim().toLowerCase();

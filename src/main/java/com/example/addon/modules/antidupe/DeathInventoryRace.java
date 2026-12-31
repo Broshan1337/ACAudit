@@ -9,12 +9,12 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Death Inventory Race
@@ -88,29 +88,29 @@ public class DeathInventoryRace extends Module {
         obs.tick();
         if (mc.player.getHealth() > healthThreshold.get().floatValue()) return;
 
-        var handler = mc.player.currentScreenHandler;
+        var handler = mc.player.containerMenu;
         if (handler == null) return;
-        int syncId = handler.syncId;
-        int rev = handler.getRevision();
+        int syncId = handler.containerId;
+        int rev = handler.getStateId();
 
         for (int i = 0; i < opsPerTick.get(); i++) {
             int slot = i % 9; // cycle hotbar
             if (throwItems.get()) {
                 // THROW the item in this hotbar slot
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                    syncId, rev, (short) (36 + slot), (byte) 1, SlotActionType.THROW,
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                mc.player.connection.send(new ServerboundContainerClickPacket(
+                    syncId, rev, (short) (36 + slot), (byte) 1, ContainerInput.THROW,
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
             }
             if (swapOffhand.get()) {
-                mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                    PlayerActionC2SPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ORIGIN, Direction.DOWN));
+                mc.player.connection.send(new ServerboundPlayerActionPacket(
+                    ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN));
             packetsSent++;
             }
             // Also quick-move from hotbar to container (or player inv if no container open)
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                syncId, rev, (short) (36 + slot), (byte) 0, SlotActionType.QUICK_MOVE,
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+            mc.player.connection.send(new ServerboundContainerClickPacket(
+                syncId, rev, (short) (36 + slot), (byte) 0, ContainerInput.QUICK_MOVE,
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
         obs.markFired();

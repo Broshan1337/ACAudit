@@ -3,8 +3,8 @@ package com.example.addon.modules.movement;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 /**
  * Shared physics-sequence emitter (movement deep-coverage, the axis-1/6 engine).
@@ -13,7 +13,7 @@ import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
  * individually legal but the RELATIONSHIP between packets (acceleration, arc
  * shape, ground-state history, path continuity) is impossible. Building that by
  * hand in every module is error-prone, so this helper owns the running reported
- * position and emits {@link PlayerMoveC2SPacket} steps with explicit per-packet
+ * position and emits {@link ServerboundMovePlayerPacket} steps with explicit per-packet
  * control of (Δ, onGround, horizontalCollision). Modules supply the physics
  * logic; the sequencer just faithfully reports whatever (possibly impossible)
  * trajectory they describe and grades nothing (that is MovementObserver's job).
@@ -24,7 +24,7 @@ import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
  * at Y" probe and is the default.
  */
 public final class PhysicsSequencer {
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
 
     private final Setting<Boolean> applyToClient;
     private final Setting<Boolean> suppressVanilla;
@@ -64,7 +64,7 @@ public final class PhysicsSequencer {
     public boolean filterSend(Object packet) {
         if (sendingOwn || armedAt < 0) return false;
         if (System.currentTimeMillis() - armedAt > 60) { armedAt = -1; return false; }
-        if (packet instanceof PlayerMoveC2SPacket) { armedAt = -1; return true; }
+        if (packet instanceof ServerboundMovePlayerPacket) { armedAt = -1; return true; }
         return false;
     }
 
@@ -101,17 +101,17 @@ public final class PhysicsSequencer {
         if (mc.player == null) return;
         arm();
         sendingOwn = true;
-        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.OnGroundOnly(onGround, false));
+        mc.player.connection.send(new ServerboundMovePlayerPacket.StatusOnly(onGround, false));
         sendingOwn = false;
     }
 
     private void sendCurrent(boolean onGround, boolean horizontalCollision) {
         arm();
         sendingOwn = true;
-        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(
+        mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(
             x, y, z, onGround, horizontalCollision));
         sendingOwn = false;
-        if (applyToClient.get()) mc.player.setPosition(x, y, z);
+        if (applyToClient.get()) mc.player.setPos(x, y, z);
     }
 
     /** Re-sync the running position to the client (call after the server corrects you). */

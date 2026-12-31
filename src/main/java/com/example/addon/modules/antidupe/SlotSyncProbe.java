@@ -9,10 +9,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -80,8 +79,8 @@ public class SlotSyncProbe extends Module {
 
     private void buildProbes() {
         probes.clear();
-        var h = mc.player.currentScreenHandler;
-        int sid = h.syncId, rev = h.getRevision(), nslots = h.slots.size();
+        var h = mc.player.containerMenu;
+        int sid = h.containerId, rev = h.getStateId(), nslots = h.slots.size();
         int validSlot = Math.min(0, nslots - 1) >= 0 ? 0 : 0;
         Field f = field.get();
         boolean all = f == Field.ALL;
@@ -117,9 +116,9 @@ public class SlotSyncProbe extends Module {
 
         Probe p = probes.get(index % probes.size());
         info("[%d/%d] %s", (index % probes.size()) + 1, probes.size(), p.label());
-        mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-            p.syncId(), p.rev(), (short) p.slot(), (byte) p.button(), SlotActionType.PICKUP,
-            new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+        mc.player.connection.send(new ServerboundContainerClickPacket(
+            p.syncId(), p.rev(), (short) p.slot(), (byte) p.button(), ContainerInput.PICKUP,
+            new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
         packetsSent++;
         obs.markFired();
 

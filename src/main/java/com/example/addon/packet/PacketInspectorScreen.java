@@ -11,8 +11,7 @@ import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WCheckbox;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.MinecraftClient;
-
+import net.minecraft.client.Minecraft;
 import java.io.File;
 import java.io.PrintWriter;
 import java.text.SimpleDateFormat;
@@ -81,10 +80,10 @@ public class PacketInspectorScreen extends WindowScreen {
         grp.action = () -> { group = grp.checked; reload(); };
 
         WButton blocked = bar.add(theme.button("Blocked (" + PacketBlock.size() + ")")).widget();
-        blocked.action = () -> MinecraftClient.getInstance().setScreen(new BlockedScreen());
+        blocked.action = () -> Minecraft.getInstance().gui.setScreen(new BlockedScreen());
 
         WButton script = bar.add(theme.button("Script")).widget();
-        script.action = () -> MinecraftClient.getInstance().setScreen(new PacketScriptScreen());
+        script.action = () -> Minecraft.getInstance().gui.setScreen(new PacketScriptScreen());
 
         bar.add(theme.label("Filter:"));
         WTextBox filterBox = bar.add(theme.textBox(filter, "type name…")).minWidth(140).widget();
@@ -109,9 +108,9 @@ public class PacketInspectorScreen extends WindowScreen {
             WButton replay = seq.add(theme.button("Replay Seq")).widget();
             replay.action = () -> mod.replaySequence(scaleOf(speed));
             WButton save = seq.add(theme.button("Save Seq")).widget();
-            save.action = () -> MinecraftClient.getInstance().setScreen(new SequenceSaveScreen());
+            save.action = () -> Minecraft.getInstance().gui.setScreen(new SequenceSaveScreen());
             WButton lib = seq.add(theme.button("Library")).widget();
-            lib.action = () -> MinecraftClient.getInstance().setScreen(new SequenceLibraryScreen());
+            lib.action = () -> Minecraft.getInstance().gui.setScreen(new SequenceLibraryScreen());
             seq.add(theme.label("(" + mod.sequenceSize() + " recorded, C2S only)"));
         }
 
@@ -157,7 +156,7 @@ public class PacketInspectorScreen extends WindowScreen {
             table.add(theme.label(shortFields(e.packet())));
             WButton view = table.add(theme.button(e.outbound() ? "edit" : "view")).widget();
             long id = e.id();
-            view.action = () -> MinecraftClient.getInstance().setScreen(new PacketDetailScreen(id));
+            view.action = () -> Minecraft.getInstance().gui.setScreen(new PacketDetailScreen(id));
             table.row();
             shown++;
             i += count;
@@ -165,7 +164,7 @@ public class PacketInspectorScreen extends WindowScreen {
         if (shown == 0) add(theme.label("(no packets match the current filter)"));
     }
 
-    private static String shortFields(net.minecraft.network.packet.Packet<?> p) {
+    private static String shortFields(net.minecraft.network.protocol.Packet<?> p) {
         List<PacketDump.FieldView> f = PacketDump.fields(p);
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < Math.min(3, f.size()); i++) {
@@ -182,7 +181,7 @@ public class PacketInspectorScreen extends WindowScreen {
 
     private void export() {
         try {
-            File dir = new File(MinecraftClient.getInstance().runDirectory, "config/acaudit/reports");
+            File dir = new File(Minecraft.getInstance().gameDirectory, "config/acaudit/reports");
             dir.mkdirs();
             File file = new File(dir, "packetlog_" + new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date()) + ".txt");
             List<PacketLog.Entry> all = PacketLog.snapshot();

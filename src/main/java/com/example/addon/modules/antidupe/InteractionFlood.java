@@ -12,9 +12,9 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Interaction Flood (same-slot click race)
@@ -78,12 +78,12 @@ public class InteractionFlood extends Module {
         if (!GuiState.containerOpen(mc)) return;   // real container GUI only (see GuiState)
         ticksActive++;
         obs.tick();
-        int  syncId = mc.player.currentScreenHandler.syncId;
+        int  syncId = mc.player.containerMenu.containerId;
         short slot  = (short) (int) targetSlot.get();
         for (int i = 0; i < clicksPerTick.get(); i++) {
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
+            mc.player.connection.send(new ServerboundContainerClickPacket(
                 syncId, 0, slot, (byte) 0,
-                SlotActionType.PICKUP, new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                ContainerInput.PICKUP, new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
         obs.markFired();

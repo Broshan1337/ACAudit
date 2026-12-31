@@ -7,10 +7,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.util.Hand;
-
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.world.InteractionHand;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -72,8 +71,8 @@ public class PacketOrderSkew extends Module {
     );
 
     private int ticksActive = 0, packetsSent = 0;
-    private final List<PlayerMoveC2SPacket> moves = new ArrayList<>();
-    private final List<HandSwingC2SPacket> actions = new ArrayList<>();
+    private final List<ServerboundMovePlayerPacket> moves = new ArrayList<>();
+    private final List<ServerboundSwingPacket> actions = new ArrayList<>();
     private boolean flushing = false;
 
     public PacketOrderSkew() {
@@ -90,8 +89,8 @@ public class PacketOrderSkew extends Module {
     @EventHandler
     private void onSend(PacketEvent.Send event) {
         if (flushing) return;
-        if (event.packet instanceof PlayerMoveC2SPacket pm) { moves.add(pm); event.cancel(); }
-        else if (event.packet instanceof HandSwingC2SPacket sw) { actions.add(sw); event.cancel(); }
+        if (event.packet instanceof ServerboundMovePlayerPacket pm) { moves.add(pm); event.cancel(); }
+        else if (event.packet instanceof ServerboundSwingPacket sw) { actions.add(sw); event.cancel(); }
     }
 
     @EventHandler
@@ -99,7 +98,7 @@ public class PacketOrderSkew extends Module {
         if (mc.player == null) return;
         ticksActive++;
         obs.tick();
-        if (injectSwing.get()) mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
+        if (injectSwing.get()) mc.player.connection.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
     }
 
     @EventHandler
@@ -120,13 +119,13 @@ public class PacketOrderSkew extends Module {
         obs.markSent();
     }
 
-    private void flush(List<? extends net.minecraft.network.packet.Packet<?>> list) {
+    private void flush(List<? extends net.minecraft.network.protocol.Packet<?>> list) {
         for (var p : list) send(p);
         list.clear();
     }
 
-    private void send(net.minecraft.network.packet.Packet<?> p) {
-        mc.player.networkHandler.sendPacket(p);
+    private void send(net.minecraft.network.protocol.Packet<?> p) {
+        mc.player.connection.send(p);
         packetsSent++;
     }
 

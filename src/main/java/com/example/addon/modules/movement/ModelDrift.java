@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 /**
  * AUDIT: Model Drift (error-accumulation probe — axis 2)
@@ -87,12 +87,12 @@ public class ModelDrift extends Module {
     private void onSend(PacketEvent.Send event) {
         if (sending) return;
         if (mc.player == null) return;
-        if (!(event.packet instanceof PlayerMoveC2SPacket pm) || !pm.changesPosition()) return;
+        if (!(event.packet instanceof ServerboundMovePlayerPacket pm) || !pm.hasPosition()) return;
 
         // Advance the accumulated bias (capped if a max is set).
         double step = perTick.get();
         double cap = maxDrift.get();
-        double yaw = Math.toRadians(mc.player.getYaw());
+        double yaw = Math.toRadians(mc.player.getYRot());
         double fx = -Math.sin(yaw), fz = Math.cos(yaw);     // forward
         double bx, bz;
         switch (direction.get()) {
@@ -112,7 +112,7 @@ public class ModelDrift extends Module {
 
         event.cancel();
         sending = true;
-        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(
+        mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(
             x, y, z, pm.isOnGround(), pm.horizontalCollision()));
         sending = false;
         packetsSent++;

@@ -11,13 +11,13 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.network.packet.c2s.play.CreativeInventoryActionC2SPacket;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 
 /**
  * AUDIT: NBT Bomb (parser recursion / fan-out / OOM)
@@ -95,46 +95,46 @@ public class NbtBomb extends Module {
     private void onTick(TickEvent.Pre event) {
         ticksActive++;
         gr.tick();
-        if (mc.player == null || !mc.player.getAbilities().creativeMode) return;
+        if (mc.player == null || !mc.player.getAbilities().instabuild) return;
         if (!cadence.shouldFire()) return;
 
-        NbtCompound root = switch (shape.get()) {
+        CompoundTag root = switch (shape.get()) {
             case LINEAR -> buildLinear(depth.get());
             case LIST -> buildList(depth.get());
             case WIDE -> buildWide(depth.get(), width.get());
         };
         ItemStack stack = new ItemStack(Items.STONE);
-        stack.set(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(root));
-        mc.player.networkHandler.sendPacket(new CreativeInventoryActionC2SPacket(36, stack));
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+        mc.player.connection.send(new ServerboundSetCreativeModeSlotPacket(36, stack));
         packetsSent++;
         gr.markFired();
         TestCadence.sendLegit(mc.player, cadence.legitRatio());
     }
 
-    private static NbtCompound buildLinear(int levels) {
-        NbtCompound current = new NbtCompound();
+    private static CompoundTag buildLinear(int levels) {
+        CompoundTag current = new CompoundTag();
         for (int i = 0; i < levels; i++) {
-            NbtCompound parent = new NbtCompound();
+            CompoundTag parent = new CompoundTag();
             parent.put("n", current);
             current = parent;
         }
         return current;
     }
 
-    private static NbtCompound buildList(int levels) {
-        NbtList current = new NbtList();
+    private static CompoundTag buildList(int levels) {
+        ListTag current = new ListTag();
         for (int i = 0; i < levels; i++) {
-            NbtList parent = new NbtList();
+            ListTag parent = new ListTag();
             parent.add(current);
             current = parent;
         }
-        NbtCompound root = new NbtCompound();
+        CompoundTag root = new CompoundTag();
         root.put("n", current);
         return root;
     }
 
-    private static NbtCompound buildWide(int levels, int width) {
-        NbtCompound root = new NbtCompound();
+    private static CompoundTag buildWide(int levels, int width) {
+        CompoundTag root = new CompoundTag();
         for (int w = 0; w < width; w++) root.put("k" + w, buildLinear(levels));
         return root;
     }

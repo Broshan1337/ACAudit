@@ -8,7 +8,7 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 /**
  * AUDIT: Chunk Border Stress
@@ -122,7 +122,7 @@ public class ChunkBorderStress extends Module {
                 x = side ? edge + offset.get() : edge - offset.get();
                 z = baseZ;
             }
-            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(
+            mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(
                 x, y, z, true, false));
             packetsSent++;
         }

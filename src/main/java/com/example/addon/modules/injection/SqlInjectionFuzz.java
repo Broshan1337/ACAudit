@@ -15,9 +15,8 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -123,9 +122,9 @@ public class SqlInjectionFuzz extends Module {
 
     @Override
     public void onActivate() {
-        if (mc.world == null || mc.player == null) { error("Join a server first."); toggle(); return; }
-        String address = mc.getCurrentServerEntry() != null ? mc.getCurrentServerEntry().address
-            : (mc.isInSingleplayer() ? "singleplayer" : "unknown");
+        if (mc.level == null || mc.player == null) { error("Join a server first."); toggle(); return; }
+        String address = mc.getCurrentServer() != null ? mc.getCurrentServer().ip
+            : (mc.isLocalServer() ? "singleplayer" : "unknown");
         if (safetyChecks.get() && !isLocal(address) && !iOwnServer.get()) {
             error("Remote server '%s'. Enable Safety > i-own-this-server to confirm authorisation.", address);
             toggle(); return;
@@ -169,7 +168,7 @@ public class SqlInjectionFuzz extends Module {
         firstReplyMs = 0; minTps = 20.0; kicked = false; kickReason = null; leak = null; leakEngine = null;
         stepStart = System.currentTimeMillis();
         String cmd = command.get().contains("{x}") ? command.get().replace("{x}", value) : command.get() + " " + value;
-        mc.player.networkHandler.sendChatCommand(cmd);
+        mc.player.connection.sendCommand(cmd);
     }
 
     private void startNextPayload() {
@@ -227,7 +226,7 @@ public class SqlInjectionFuzz extends Module {
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
         if (phase == Phase.DONE) return;
-        if (event.packet instanceof GameMessageS2CPacket m) {
+        if (event.packet instanceof ClientboundSystemChatPacket m) {
             String text = m.content().getString();
             if (text.isBlank()) return;
             if (firstReplyMs == 0) firstReplyMs = System.currentTimeMillis();
@@ -238,7 +237,7 @@ public class SqlInjectionFuzz extends Module {
                     if (showPayloads.get()) warning("  DB error leaked (%s): %s", h.engine(), text);
                 }
             }
-        } else if (event.packet instanceof DisconnectS2CPacket d) {
+        } else if (event.packet instanceof ClientboundDisconnectPacket d) {
             kicked = true; kickReason = d.reason().getString();
         }
     }
@@ -249,7 +248,7 @@ public class SqlInjectionFuzz extends Module {
         info("==== SQLi fuzz complete: %d payload(s), %d flagged ====", plan.size(), findings);
         for (String l : report.summaryLineDetail()) info("%s", l);
         if (saveFile.get()) {
-            File json = report.save(mc.runDirectory, "sqli");
+            File json = report.save(mc.gameDirectory, "sqli");
             if (json != null) info("Report: %s(.txt/.md/.json)", json.getAbsolutePath().replaceAll("\\.json$", ""));
         }
         if (isActive()) toggle();

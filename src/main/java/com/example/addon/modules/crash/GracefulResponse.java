@@ -7,11 +7,10 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.network.packet.s2c.play.InventoryS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.network.packet.s2c.play.ScreenHandlerSlotUpdateS2CPacket;
-
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -128,12 +127,12 @@ public final class GracefulResponse {
     /** Forward every received packet here. */
     public void onReceive(Object packet) {
         if (!observe.get()) return;
-        if (packet instanceof DisconnectS2CPacket d) {
+        if (packet instanceof ClientboundDisconnectPacket d) {
             kicked = true;
             kickReason = d.reason().getString();
-        } else if (packet instanceof ScreenHandlerSlotUpdateS2CPacket
-                || packet instanceof InventoryS2CPacket
-                || packet instanceof PlayerPositionLookS2CPacket) {
+        } else if (packet instanceof ClientboundContainerSetSlotPacket
+                || packet instanceof ClientboundContainerSetContentPacket
+                || packet instanceof ClientboundPlayerPositionPacket) {
             responseCount++;
         }
     }

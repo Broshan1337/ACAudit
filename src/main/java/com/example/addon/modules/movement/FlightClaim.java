@@ -7,9 +7,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.player.PlayerAbilities;
-import net.minecraft.network.packet.c2s.play.UpdatePlayerAbilitiesC2SPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ServerboundPlayerAbilitiesPacket;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Flight Claim (client-reported ability trust)
@@ -74,17 +74,17 @@ public class FlightClaim extends Module {
         obs.tick();
 
         if (timer <= 0) {
-            PlayerAbilities a = new PlayerAbilities();
-            a.allowFlying = true;
+            Abilities a = new Abilities();
+            a.mayfly = true;
             a.flying = true;
-            mc.player.networkHandler.sendPacket(new UpdatePlayerAbilitiesC2SPacket(a));
+            mc.player.connection.send(new ServerboundPlayerAbilitiesPacket(a));
             timer = resendTicks.get();
             obs.markSent();
         } else timer--;
 
         if (moveUp.get()) {
-            Vec3d v = mc.player.getVelocity();
-            mc.player.setVelocity(v.x, climbSpeed.get(), v.z);
+            Vec3 v = mc.player.getDeltaMovement();
+            mc.player.setDeltaMovement(v.x, climbSpeed.get(), v.z);
         }
     }
 

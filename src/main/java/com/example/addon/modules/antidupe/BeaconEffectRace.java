@@ -8,8 +8,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.UpdateBeaconC2SPacket;
-
+import net.minecraft.network.protocol.game.ServerboundSetBeaconPacket;
 import java.util.Optional;
 
 /**
@@ -62,14 +61,14 @@ public class BeaconEffectRace extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.player.currentScreenHandler == null
-            || mc.player.currentScreenHandler == mc.player.playerScreenHandler) return;
+        if (mc.player == null || mc.player.containerMenu == null
+            || mc.player.containerMenu == mc.player.inventoryMenu) return;
         ticksActive++;
         obs.tick();
         if (!window.armed()) window.arm();
         if (!window.shouldFire()) return;
 
-        mc.player.networkHandler.sendPacket(new UpdateBeaconC2SPacket(Optional.empty(), Optional.empty()));
+        mc.player.connection.send(new ServerboundSetBeaconPacket(Optional.empty(), Optional.empty()));
         packetsSent++;
         obs.markFired();
     }

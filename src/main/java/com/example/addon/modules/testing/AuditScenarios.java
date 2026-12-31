@@ -15,11 +15,10 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.InventoryS2CPacket;
-import net.minecraft.network.packet.s2c.play.ScreenHandlerSlotUpdateS2CPacket;
-
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -130,7 +129,7 @@ public class AuditScenarios extends Module {
 
     @Override
     public void onActivate() {
-        if (mc.world == null || mc.player == null) { error("Join a server first."); toggle(); return; }
+        if (mc.level == null || mc.player == null) { error("Join a server first."); toggle(); return; }
         health = Modules.get().get(ServerHealthMonitor.class);
         platformProbe = Modules.get().get("platform-probe");
         if (health != null && !health.isActive()) health.toggle();
@@ -139,8 +138,8 @@ public class AuditScenarios extends Module {
         tasks.clear(); baseMetrics.clear();
         balanceBefore = balanceAfter = Double.NaN; sawNonFiniteBalance = false;
         report = new AuditReport("SCENARIO:" + scenario.get())
-            .setServer(mc.getCurrentServerEntry() != null ? mc.getCurrentServerEntry().address
-                : (mc.isInSingleplayer() ? "singleplayer" : "unknown"));
+            .setServer(mc.getCurrentServer() != null ? mc.getCurrentServer().ip
+                : (mc.isLocalServer() ? "singleplayer" : "unknown"));
 
         buildTasks();
         if (tasks.isEmpty()) { error("Nothing to run for %s.", scenario.get()); toggle(); return; }
@@ -217,7 +216,7 @@ public class AuditScenarios extends Module {
         timingGui = scenario.get() == Scenario.GUI_STRESS && t.kind() != Kind.BALANCE;
         capturingBalance = t.kind() == Kind.BALANCE;
         if (t.kind() == Kind.BALANCE) {
-            mc.player.networkHandler.sendChatCommand(balanceCmd.get());
+            mc.player.connection.sendCommand(balanceCmd.get());
             info("[%d/%d] /%s …", index + 1, tasks.size(), balanceCmd.get());
         } else {
             for (String n : t.names()) { Module m = Modules.get().get(n); if (m != null && !m.isActive()) m.toggle(); }
@@ -306,17 +305,17 @@ public class AuditScenarios extends Module {
 
     @EventHandler
     private void onSend(PacketEvent.Send event) {
-        if (phase == Phase.RUN && timingGui && event.packet instanceof ClickSlotC2SPacket) guiTimer.markFire();
+        if (phase == Phase.RUN && timingGui && event.packet instanceof ServerboundContainerClickPacket) guiTimer.markFire();
     }
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
         if (phase != Phase.RUN) return;
         obs.onPacket(event.packet);
-        if (timingGui && (event.packet instanceof ScreenHandlerSlotUpdateS2CPacket
-            || event.packet instanceof InventoryS2CPacket
-            || event.packet instanceof GameMessageS2CPacket)) guiTimer.markResponse();
-        if (capturingBalance && event.packet instanceof GameMessageS2CPacket m) {
+        if (timingGui && (event.packet instanceof ClientboundContainerSetSlotPacket
+            || event.packet instanceof ClientboundContainerSetContentPacket
+            || event.packet instanceof ClientboundSystemChatPacket)) guiTimer.markResponse();
+        if (capturingBalance && event.packet instanceof ClientboundSystemChatPacket m) {
             String text = m.content().getString();
             String low = text.toLowerCase();
             if (low.contains("infinity") || low.contains("nan")) { sawNonFiniteBalance = true; return; }
@@ -335,7 +334,7 @@ public class AuditScenarios extends Module {
         if (scenario.get() == Scenario.ECON_INTEGRITY) summariseEcon();
         if (platformProbe instanceof PlatformProbe pp) report.setPlatform(pp.getBrand(), pp.getPlatform());
         if (saveFile.get()) {
-            File json = report.save(mc.runDirectory, "scenario");
+            File json = report.save(mc.gameDirectory, "scenario");
             if (json != null) info("Report saved: %s(.txt/.md/.json)", json.getAbsolutePath().replaceAll("\\.json$", ""));
         }
         for (String l : report.summaryLineDetail()) info("%s", l);

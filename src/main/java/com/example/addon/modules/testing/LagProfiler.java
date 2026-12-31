@@ -8,16 +8,16 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.common.ClientOptionsC2SPacket;
-import net.minecraft.network.packet.c2s.common.SyncedClientOptions;
-import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.common.ServerboundClientInformationPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.world.InteractionHand;
 
 /**
  * AUDIT: Lag Profiler (breaking-point finder)
@@ -111,23 +111,23 @@ public class LagProfiler extends Module {
 
     private void sendOne() {
         switch (vector.get()) {
-            case MOVE -> mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(
+            case MOVE -> mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(
                 mc.player.getX(), mc.player.getY(), mc.player.getZ(), true, false));
-            case SWING -> mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
-            case OFFHAND_SWAP -> mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                PlayerActionC2SPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ORIGIN, Direction.DOWN));
+            case SWING -> mc.player.connection.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+            case OFFHAND_SWAP -> mc.player.connection.send(new ServerboundPlayerActionPacket(
+                ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN));
             case SPRINT_TOGGLE -> {
                 sprintState = !sprintState;
-                mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player,
-                    sprintState ? ClientCommandC2SPacket.Mode.START_SPRINTING
-                                : ClientCommandC2SPacket.Mode.STOP_SPRINTING));
+                mc.player.connection.send(new ServerboundPlayerCommandPacket(mc.player,
+                    sprintState ? ServerboundPlayerCommandPacket.Action.START_SPRINTING
+                                : ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
             }
             case HELD_SLOT -> {
                 slotCounter = (slotCounter + 1) % 9;
-                mc.player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(slotCounter));
+                mc.player.connection.send(new ServerboundSetCarriedItemPacket(slotCounter));
             }
-            case CLIENT_SETTINGS -> mc.player.networkHandler.sendPacket(
-                new ClientOptionsC2SPacket(SyncedClientOptions.createDefault()));
+            case CLIENT_SETTINGS -> mc.player.connection.send(
+                new ServerboundClientInformationPacket(ClientInformation.createDefault()));
         }
     }
 

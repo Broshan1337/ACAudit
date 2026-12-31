@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Legit-Velocity Launder (velocity-source decay probe — axis 3)
@@ -62,7 +62,7 @@ public class LegitVelocityLaunder extends Module {
     );
 
     private int ticksActive = 0, packetsSent = 0;
-    private Vec3d latched = null;
+    private Vec3 latched = null;
     private int retainLeft = 0;
 
     public LegitVelocityLaunder() {
@@ -82,20 +82,20 @@ public class LegitVelocityLaunder extends Module {
         ticksActive++;
         obs.tick();
 
-        Vec3d v = mc.player.getVelocity();
+        Vec3 v = mc.player.getDeltaMovement();
         double hSpeed = Math.hypot(v.x, v.z);
 
         // Latch when a legitimate source pushes us past the threshold.
         if (hSpeed >= threshold.get()) {
-            latched = new Vec3d(v.x, v.y, v.z);
+            latched = new Vec3(v.x, v.y, v.z);
             retainLeft = retainTicks.get();
             return;
         }
 
         // Retain the latched velocity past where physics would have decayed it.
         if (latched != null && retainLeft > 0) {
-            mc.player.setVelocity(latched.x, mc.player.getVelocity().y, latched.z);
-            latched = new Vec3d(latched.x * decayPerTick.get(), latched.y, latched.z * decayPerTick.get());
+            mc.player.setDeltaMovement(latched.x, mc.player.getDeltaMovement().y, latched.z);
+            latched = new Vec3(latched.x * decayPerTick.get(), latched.y, latched.z * decayPerTick.get());
             retainLeft--;
             packetsSent++;
             obs.markSent();

@@ -10,7 +10,7 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 
 /**
  * AUDIT: Sell Command Fuzz (focused economy quantity edge cases)
@@ -83,7 +83,7 @@ public class SellCommandFuzz extends Module {
         gr.tick();
         if (timer > 0) { timer--; return; }
         lastFuzzValue = FUZZ_VALUES[index % FUZZ_VALUES.length];
-        mc.player.networkHandler.sendChatCommand("sell " + lastFuzzValue);
+        mc.player.connection.sendCommand("sell " + lastFuzzValue);
         packetsSent++;
 
         index++;
@@ -102,7 +102,7 @@ public class SellCommandFuzz extends Module {
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
         gr.onReceive(event.packet);
-        if (!(event.packet instanceof GameMessageS2CPacket msg)) return;
+        if (!(event.packet instanceof ClientboundSystemChatPacket msg)) return;
         String text = msg.content().getString();
         if (!text.isBlank()) info("[Response to '%s'] %s", lastFuzzValue, text);
     }

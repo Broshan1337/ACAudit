@@ -8,12 +8,12 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
 
 /**
  * AUDIT: Rate-Gap Probe (the band between plugin throttling and Paper's packet-limiter)
@@ -83,7 +83,7 @@ public class RateGapProbe extends Module {
     @EventHandler
     private void onTick(TickEvent.Pre event) {
         if (mc.player == null) return;
-        if (!(mc.crosshairTarget instanceof BlockHitResult bhr)) { info("Aim at a block."); return; }
+        if (!(mc.hitResult instanceof BlockHitResult bhr)) { info("Aim at a block."); return; }
 
         // Step the rate on schedule.
         if (--timer <= 0) {
@@ -104,13 +104,13 @@ public class RateGapProbe extends Module {
     }
 
     private void fire(BlockHitResult bhr) {
-        var nh = mc.player.networkHandler;
+        var nh = mc.player.connection;
         switch (action.get()) {
             case BLOCK_INTERACT, BLOCK_PLACE ->
-                nh.sendPacket(new PlayerInteractBlockC2SPacket(Hand.MAIN_HAND, bhr, 0));
+                nh.send(new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND, bhr, 0));
             case BLOCK_DIG -> {
-                nh.sendPacket(new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, bhr.getBlockPos(), bhr.getSide(), 0));
-                nh.sendPacket(new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, bhr.getBlockPos(), bhr.getSide(), 0));
+                nh.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, bhr.getBlockPos(), bhr.getDirection(), 0));
+                nh.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, bhr.getBlockPos(), bhr.getDirection(), 0));
             }
         }
         sent++;
@@ -118,7 +118,7 @@ public class RateGapProbe extends Module {
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (event.packet instanceof GameMessageS2CPacket m && pluginLimitRate < 0) {
+        if (event.packet instanceof ClientboundSystemChatPacket m && pluginLimitRate < 0) {
             String text = m.content().getString().toLowerCase();
             for (String kw : keywords.get().split(",")) {
                 String k = kw.trim().toLowerCase();
@@ -129,7 +129,7 @@ public class RateGapProbe extends Module {
                     break;
                 }
             }
-        } else if (event.packet instanceof DisconnectS2CPacket d) {
+        } else if (event.packet instanceof ClientboundDisconnectPacket d) {
             limiterRate = perSecond;
             info("Disconnect at ~%d/s: %s", perSecond, KickClassifier.describe(d.reason().getString()));
         }

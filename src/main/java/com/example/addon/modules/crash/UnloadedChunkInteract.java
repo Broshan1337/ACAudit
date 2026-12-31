@@ -7,10 +7,10 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.QueryBlockNbtC2SPacket;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundBlockEntityTagQueryPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 
 /**
  * AUDIT: Unloaded-Chunk Interact (far-block interaction)
@@ -65,12 +65,12 @@ public class UnloadedChunkInteract extends Module {
         int off = offset.get();
         for (int i = 0; i < packets.get(); i++) {
             int sign = (n % 2 == 0) ? 1 : -1;
-            BlockPos pos = mc.player.getBlockPos().add(sign * off + n, 0, sign * off - n);
+            BlockPos pos = mc.player.blockPosition().offset(sign * off + n, 0, sign * off - n);
             if (n % 2 == 0)
-                mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                    PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, pos, Direction.UP));
+                mc.player.connection.send(new ServerboundPlayerActionPacket(
+                    ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, pos, Direction.UP));
             else
-                mc.player.networkHandler.sendPacket(new QueryBlockNbtC2SPacket(txn++, pos));
+                mc.player.connection.send(new ServerboundBlockEntityTagQueryPacket(txn++, pos));
             n++;
         }
         gr.markFired();

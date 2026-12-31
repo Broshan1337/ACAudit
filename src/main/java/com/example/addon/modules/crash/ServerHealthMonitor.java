@@ -8,7 +8,7 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.s2c.play.WorldTimeUpdateS2CPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 
 /**
  * AUDIT: Server Health Monitor
@@ -51,7 +51,7 @@ public class ServerHealthMonitor extends Module {
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (!(event.packet instanceof WorldTimeUpdateS2CPacket)) return;
+        if (!(event.packet instanceof ClientboundSetTimePacket)) return;
         long now = System.currentTimeMillis();
         if (lastTimePacketMs != 0) {
             long interval = now - lastTimePacketMs;
@@ -78,8 +78,8 @@ public class ServerHealthMonitor extends Module {
 
     /** Server-measured latency in ms, or -1 if unavailable. */
     public int getPing() {
-        if (mc.player == null || mc.getNetworkHandler() == null) return -1;
-        var entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+        if (mc.player == null || mc.getConnection() == null) return -1;
+        var entry = mc.getConnection().getPlayerInfo(mc.player.getUUID());
         return entry == null ? -1 : entry.getLatency();
     }
 

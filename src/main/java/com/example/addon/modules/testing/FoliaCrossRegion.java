@@ -7,17 +7,17 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 /**
  * AUDIT: Folia Cross-Region (regionized-threading race trigger)
@@ -85,8 +85,8 @@ public class FoliaCrossRegion extends Module {
 
     private boolean onEdge() {
         int w = edgeWidth.get();
-        int cx = MathHelper.floorMod(MathHelper.floor(mc.player.getX()), 16);
-        int cz = MathHelper.floorMod(MathHelper.floor(mc.player.getZ()), 16);
+        int cx = Mth.positiveModulo(Mth.floor(mc.player.getX()), 16);
+        int cz = Mth.positiveModulo(Mth.floor(mc.player.getZ()), 16);
         return cx <= w || cx >= 15 - w || cz <= w || cz >= 15 - w;
     }
 
@@ -99,23 +99,23 @@ public class FoliaCrossRegion extends Module {
         switch (mode.get()) {
             case MOVE -> {
                 // shove across the nearest boundary
-                var v = mc.player.getVelocity();
-                double dirX = ((MathHelper.floorMod(MathHelper.floor(mc.player.getX()), 16) < 8) ? -1 : 1) * 0.6;
-                double dirZ = ((MathHelper.floorMod(MathHelper.floor(mc.player.getZ()), 16) < 8) ? -1 : 1) * 0.6;
-                mc.player.setVelocity(dirX, v.y, dirZ);
+                var v = mc.player.getDeltaMovement();
+                double dirX = ((Mth.positiveModulo(Mth.floor(mc.player.getX()), 16) < 8) ? -1 : 1) * 0.6;
+                double dirZ = ((Mth.positiveModulo(Mth.floor(mc.player.getZ()), 16) < 8) ? -1 : 1) * 0.6;
+                mc.player.setDeltaMovement(dirX, v.y, dirZ);
                 fired++;
             }
             case ENTITY -> {
-                if (mc.targetedEntity == null) return;
-                mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
-                mc.player.networkHandler.sendPacket(PlayerInteractEntityC2SPacket.attack(mc.targetedEntity, mc.player.isSneaking()));
+                if (mc.crosshairPickEntity == null) return;
+                mc.player.connection.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+                mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundAttackPacket(mc.crosshairPickEntity.getId()));
                 fired++;
             }
             case BLOCK -> {
-                if (!(mc.crosshairTarget instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return;
+                if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return;
                 BlockPos pos = hit.getBlockPos();
-                mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                    PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, pos, Direction.UP));
+                mc.player.connection.send(new ServerboundPlayerActionPacket(
+                    ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, pos, Direction.UP));
                 fired++;
             }
         }
@@ -124,8 +124,8 @@ public class FoliaCrossRegion extends Module {
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (event.packet instanceof PlayerPositionLookS2CPacket) setbacks++;
-        else if (event.packet instanceof DisconnectS2CPacket d) warning("Disconnected during cross-region probe: \"%s\"", d.reason().getString());
+        if (event.packet instanceof ClientboundPlayerPositionPacket) setbacks++;
+        else if (event.packet instanceof ClientboundDisconnectPacket d) warning("Disconnected during cross-region probe: \"%s\"", d.reason().getString());
     }
 
     @Override

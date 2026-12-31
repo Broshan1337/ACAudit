@@ -1,9 +1,9 @@
 package com.example.addon.modules.crash;
 
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
 /**
  * A client-encodable custom plugin-channel payload with an arbitrary raw body.
@@ -21,11 +21,11 @@ import net.minecraft.util.Identifier;
  * handler expects — exactly the "passes the channel demux, breaks the handler"
  * surface.
  */
-public record MalformedPayload(byte[] body) implements CustomPayload {
-    public static final CustomPayload.Id<MalformedPayload> ID =
-        new CustomPayload.Id<>(Identifier.of("acaudit", "fuzz"));
+public record MalformedPayload(byte[] body) implements CustomPacketPayload {
+    public static final CustomPacketPayload.Type<MalformedPayload> ID =
+        new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("acaudit", "fuzz"));
 
-    public static final PacketCodec<RegistryByteBuf, MalformedPayload> CODEC = PacketCodec.of(
+    public static final StreamCodec<RegistryFriendlyByteBuf, MalformedPayload> CODEC = StreamCodec.ofMember(
         (value, buf) -> buf.writeBytes(value.body),
         buf -> {
             byte[] b = new byte[buf.readableBytes()];
@@ -35,5 +35,5 @@ public record MalformedPayload(byte[] body) implements CustomPayload {
     );
 
     @Override
-    public CustomPayload.Id<? extends CustomPayload> getId() { return ID; }
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() { return ID; }
 }

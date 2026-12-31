@@ -6,10 +6,13 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.player.PlayerAbilities;
-import net.minecraft.network.packet.c2s.play.*;
-import net.minecraft.network.packet.s2c.play.PlayerAbilitiesS2CPacket;
-import net.minecraft.util.Hand;
+import net.minecraft.network.protocol.game.ClientboundPlayerAbilitiesPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerAbilitiesPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Abilities;
 
 /**
  * AUDIT: Player-State Anomaly (sub-tick client-state contradictions)
@@ -23,8 +26,8 @@ import net.minecraft.util.Hand;
  * <p>Modes (each a distinct, real non-op vector):
  * <ul>
  *   <li>{@code CONFLICT_FLYING} — claim flying and not-flying in the same tick via
- *       {@link UpdatePlayerAbilitiesC2SPacket}. A hardened server IGNORES client abilities
- *       entirely (server is authoritative) and re-sends {@link PlayerAbilitiesS2CPacket};
+ *       {@link ServerboundPlayerAbilitiesPacket}. A hardened server IGNORES client abilities
+ *       entirely (server is authoritative) and re-sends {@link ClientboundPlayerAbilitiesPacket};
  *       a vulnerable one lets the last-seen flag win, opening a fly window. (Distinct from
  *       flight-claim, which just asserts flight; this asserts a contradiction.)</li>
  *   <li>{@code FAST_SLOT_SWAP} — change the held hotbar slot several times in one tick.
@@ -33,7 +36,7 @@ import net.minecraft.util.Hand;
  *   <li>{@code DUAL_HAND_SWING} — swing MAIN_HAND and OFF_HAND in the same tick. Tests
  *       whether attack/animation handlers assume one swing per tick.</li>
  *   <li>{@code USE_ITEM_TRUST} — switch to an empty (or different) slot and, in the SAME
- *       tick, send {@link PlayerInteractItemC2SPacket} for the main hand. The server reads
+ *       tick, send {@link ServerboundUseItemPacket} for the main hand. The server reads
  *       the item from the slot; if it instead trusts the ACTION, you get a use (eat/pearl/
  *       bow) of an item you are not holding. This is the sharpest server-trust probe here.</li>
  * </ul>
@@ -95,48 +98,48 @@ public class PlayerStateAnomaly extends Module {
     }
 
     private void fireOnce() {
-        var nh = mc.player.networkHandler;
+        var nh = mc.player.connection;
         switch (mode.get()) {
             case CONFLICT_FLYING -> {
-                nh.sendPacket(new UpdatePlayerAbilitiesC2SPacket(abilities(true)));
-                nh.sendPacket(new UpdatePlayerAbilitiesC2SPacket(abilities(false)));
+                nh.send(new ServerboundPlayerAbilitiesPacket(abilities(true)));
+                nh.send(new ServerboundPlayerAbilitiesPacket(abilities(false)));
                 packetsSent += 2;
             }
             case FAST_SLOT_SWAP -> {
                 // Cycle through several slots within the tick; the server should only ever
                 // resolve ONE held item per tick.
-                nh.sendPacket(new UpdateSelectedSlotC2SPacket(useSlot.get()));
-                nh.sendPacket(new UpdateSelectedSlotC2SPacket((useSlot.get() + 4) % 9));
-                nh.sendPacket(new UpdateSelectedSlotC2SPacket(originalSlot));
+                nh.send(new ServerboundSetCarriedItemPacket(useSlot.get()));
+                nh.send(new ServerboundSetCarriedItemPacket((useSlot.get() + 4) % 9));
+                nh.send(new ServerboundSetCarriedItemPacket(originalSlot));
                 packetsSent += 3;
             }
             case DUAL_HAND_SWING -> {
-                nh.sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
-                nh.sendPacket(new HandSwingC2SPacket(Hand.OFF_HAND));
+                nh.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+                nh.send(new ServerboundSwingPacket(InteractionHand.OFF_HAND));
                 packetsSent += 2;
             }
             case USE_ITEM_TRUST -> {
                 // Switch to the (empty) probe slot, then in the SAME tick claim a main-hand
                 // use. Does the server use the item from the slot (correct) or trust the action?
-                nh.sendPacket(new UpdateSelectedSlotC2SPacket(useSlot.get()));
-                nh.sendPacket(new PlayerInteractItemC2SPacket(Hand.MAIN_HAND, ++sequence,
-                    mc.player.getYaw(), mc.player.getPitch()));
-                nh.sendPacket(new UpdateSelectedSlotC2SPacket(originalSlot));
+                nh.send(new ServerboundSetCarriedItemPacket(useSlot.get()));
+                nh.send(new ServerboundUseItemPacket(InteractionHand.MAIN_HAND, ++sequence,
+                    mc.player.getYRot(), mc.player.getXRot()));
+                nh.send(new ServerboundSetCarriedItemPacket(originalSlot));
                 packetsSent += 3;
             }
         }
     }
 
-    private PlayerAbilities abilities(boolean flying) {
-        PlayerAbilities a = new PlayerAbilities();
-        a.allowFlying = true;
+    private Abilities abilities(boolean flying) {
+        Abilities a = new Abilities();
+        a.mayfly = true;
         a.flying = flying;
         return a;
     }
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (mode.get() == Mode.CONFLICT_FLYING && event.packet instanceof PlayerAbilitiesS2CPacket) {
+        if (mode.get() == Mode.CONFLICT_FLYING && event.packet instanceof ClientboundPlayerAbilitiesPacket) {
             abilitiesCorrections++;
         }
     }

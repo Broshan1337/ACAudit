@@ -7,11 +7,10 @@ import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.message.LastSeenMessageList;
-import net.minecraft.network.message.MessageSignatureData;
-import net.minecraft.network.packet.c2s.play.ChatMessageC2SPacket;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-
+import net.minecraft.network.chat.LastSeenMessages;
+import net.minecraft.network.chat.MessageSignature;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.game.ServerboundChatPacket;
 import java.time.Instant;
 import java.util.BitSet;
 import java.util.Random;
@@ -19,7 +18,7 @@ import java.util.Random;
 /**
  * AUDIT: Chat Signature / Timestamp Fuzz (secure-chat trust)
  *
- * <p>Since 1.19, chat is signed: each {@link ChatMessageC2SPacket} carries a timestamp, a
+ * <p>Since 1.19, chat is signed: each {@link ServerboundChatPacket} carries a timestamp, a
  * salt, a cryptographic signature and a last-seen-messages acknowledgment. A server with
  * {@code enforce-secure-profile=true} must reject messages whose signature/timestamp don't
  * hold up; a server that trusts client chat blindly (offline mode, misconfigured, or a plugin
@@ -87,37 +86,37 @@ public class ChatSignatureFuzz extends Module {
     }
 
     private void sendOne(int i) {
-        var nh = mc.player.networkHandler;
+        var nh = mc.player.connection;
         switch (mode.get()) {
             case CHAT_THEN_COMMAND -> {
                 // Safe helpers keep the acknowledgment chain valid; we only care about ORDER.
-                nh.sendChatMessage(message.get() + " #" + i);
-                nh.sendChatCommand(command.get().trim());
+                nh.sendChat(message.get() + " #" + i);
+                nh.sendCommand(command.get().trim());
             }
-            case BAD_SIGNATURE -> nh.sendPacket(craft(message.get() + " #" + i, Instant.now(), randomSig()));
-            case FUTURE_TIMESTAMP -> nh.sendPacket(craft(message.get() + " #" + i,
+            case BAD_SIGNATURE -> nh.send(craft(message.get() + " #" + i, Instant.now(), randomSig()));
+            case FUTURE_TIMESTAMP -> nh.send(craft(message.get() + " #" + i,
                 Instant.now().plusSeconds(skewHours.get() * 3600L), randomSig()));
-            case PAST_TIMESTAMP -> nh.sendPacket(craft(message.get() + " #" + i,
+            case PAST_TIMESTAMP -> nh.send(craft(message.get() + " #" + i,
                 Instant.now().minusSeconds(skewHours.get() * 3600L), randomSig()));
         }
     }
 
-    private ChatMessageC2SPacket craft(String text, Instant ts, MessageSignatureData sig) {
+    private ServerboundChatPacket craft(String text, Instant ts, MessageSignature sig) {
         // Empty last-seen acknowledgment (offset 0, no bits, checksum 0). See class caveat.
-        LastSeenMessageList.Acknowledgment ack =
-            new LastSeenMessageList.Acknowledgment(0, new BitSet(), (byte) 0);
-        return new ChatMessageC2SPacket(text, ts, rng.nextLong(), sig, ack);
+        LastSeenMessages.Update ack =
+            new LastSeenMessages.Update(0, new BitSet(), (byte) 0);
+        return new ServerboundChatPacket(text, ts, rng.nextLong(), sig, ack);
     }
 
-    private MessageSignatureData randomSig() {
-        byte[] b = new byte[MessageSignatureData.SIZE];
+    private MessageSignature randomSig() {
+        byte[] b = new byte[MessageSignature.BYTES];
         rng.nextBytes(b);
-        return new MessageSignatureData(b);
+        return new MessageSignature(b);
     }
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (event.packet instanceof DisconnectS2CPacket d) {
+        if (event.packet instanceof ClientboundDisconnectPacket d) {
             disconnected = true;
             String r = d.reason().getString();
             info("Server disconnected: \"%s\" -> %s", r, KickClassifier.describe(r));

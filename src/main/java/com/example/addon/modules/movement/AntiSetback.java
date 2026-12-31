@@ -7,10 +7,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.network.packet.c2s.play.TeleportConfirmC2SPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
@@ -109,7 +108,7 @@ public class AntiSetback extends Module {
         if (mc.player == null || pendingConfirms.isEmpty()) return;
         while (!pendingConfirms.isEmpty() && pendingConfirms.peek().sendAt() <= ticksActive) {
             int id = pendingConfirms.poll().teleportId();
-            mc.player.networkHandler.sendPacket(new TeleportConfirmC2SPacket(id));
+            mc.player.connection.send(new ServerboundAcceptTeleportationPacket(id));
             packetsSent++;
         }
     }
@@ -117,12 +116,12 @@ public class AntiSetback extends Module {
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
         obs.onReceive(event.packet);
-        if (!(event.packet instanceof PlayerPositionLookS2CPacket packet)) return;
+        if (!(event.packet instanceof ClientboundPlayerPositionPacket packet)) return;
         received++;
 
         // Accept every Nth correction
         if (acceptRatio.get() > 1 && received % acceptRatio.get() == 0) {
-            if (notify.get()) info("Accepted (ratio %d) setback id=%d", acceptRatio.get(), packet.teleportId());
+            if (notify.get()) info("Accepted (ratio %d) setback id=%d", acceptRatio.get(), packet.id());
             return;
         }
 
@@ -131,8 +130,8 @@ public class AntiSetback extends Module {
 
         // Actively re-assert the stale (pre-setback) position so the server model stays inconsistent.
         if (reassertPosition.get() && mc.player != null) {
-            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(
-                mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.isOnGround(), false));
+            mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(
+                mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.onGround(), false));
             packetsSent++;
         }
 
@@ -140,17 +139,17 @@ public class AntiSetback extends Module {
             int delay = confirmDelay.get();
             if (delay == 0) {
                 if (mc.player != null) {
-                    mc.player.networkHandler.sendPacket(new TeleportConfirmC2SPacket(packet.teleportId()));
+                    mc.player.connection.send(new ServerboundAcceptTeleportationPacket(packet.id()));
                     packetsSent++;
                 }
             } else {
-                pendingConfirms.add(new PendingConfirm(packet.teleportId(), ticksActive + delay));
+                pendingConfirms.add(new PendingConfirm(packet.id(), ticksActive + delay));
             }
             if (notify.get())
                 warning("Rejected setback id=%d [confirm %s, delay %d]",
-                    packet.teleportId(), sendConfirm.get() ? "sent" : "suppressed", delay);
+                    packet.id(), sendConfirm.get() ? "sent" : "suppressed", delay);
         } else {
-            if (notify.get()) warning("Rejected setback id=%d", packet.teleportId());
+            if (notify.get()) warning("Rejected setback id=%d", packet.id());
         }
     }
 

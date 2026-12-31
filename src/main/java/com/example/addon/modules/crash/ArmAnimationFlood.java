@@ -10,8 +10,8 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.util.Hand;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.world.InteractionHand;
 
 /**
  * AUDIT: Arm-Animation Flood (O(viewers) broadcast saturation)
@@ -85,9 +85,9 @@ public class ArmAnimationFlood extends Module {
         int rate = rampMode.get() ? currentRate : swingsPerTick.get();
         if (rampMode.get()) currentRate += rampStep.get();
         rate = gr.scale(rate);   // apply CrashSafety PROBE ramp + intensity cap
-        HandSwingC2SPacket packet = new HandSwingC2SPacket(Hand.MAIN_HAND);
+        ServerboundSwingPacket packet = new ServerboundSwingPacket(InteractionHand.MAIN_HAND);
         for (int i = 0; i < rate; i++) {
-            mc.player.networkHandler.sendPacket(packet);
+            mc.player.connection.send(packet);
             packetsSent++;
         }
         gr.markFired();

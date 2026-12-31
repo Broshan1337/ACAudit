@@ -76,9 +76,9 @@ public class AirJump extends Module {
         ticksActive++;
         obs.tick();
 
-        if (mc.player.isOnGround()) {
+        if (mc.player.onGround()) {
             used = 0;
-            wasPressed = mc.options.jumpKey.isPressed();
+            wasPressed = mc.options.keyJump.isDown();
             pendingDelay = 0;
             return;
         }
@@ -86,14 +86,14 @@ public class AirJump extends Module {
         // Apply delayed jump if countdown is running
         if (pendingDelay > 0) {
             pendingDelay--;
-            if (pendingDelay == 0 && mc.player != null && !mc.player.isOnGround()) {
+            if (pendingDelay == 0 && mc.player != null && !mc.player.onGround()) {
                 applyJump();
             }
-            wasPressed = mc.options.jumpKey.isPressed();
+            wasPressed = mc.options.keyJump.isDown();
             return;
         }
 
-        boolean pressed = mc.options.jumpKey.isPressed();
+        boolean pressed = mc.options.keyJump.isDown();
         if (pressed && !wasPressed && used < maxJumps.get()) {
             int delay = delayTicks.get();
             if (delay == 0) {
@@ -109,7 +109,7 @@ public class AirJump extends Module {
     private void applyJump() {
         double jit = (Math.random() * 2 - 1) * jitter.get();
         double vel = jumpVelocity.get() + jit;
-        mc.player.setVelocity(mc.player.getVelocity().x, vel, mc.player.getVelocity().z);
+        mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, vel, mc.player.getDeltaMovement().z);
         used++;
         obs.markSent();
     }

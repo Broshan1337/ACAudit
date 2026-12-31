@@ -7,8 +7,8 @@ import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: InstantStep
@@ -75,13 +75,13 @@ public class InstantStep extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         ticksActive++;
         obs.tick();
 
         if (cooldown > 0) { cooldown--; return; }
-        if (!mc.player.isOnGround() || !mc.player.horizontalCollision) return;
-        if (mc.player.forwardSpeed == 0 && mc.player.sidewaysSpeed == 0) return;
+        if (!mc.player.onGround() || !mc.player.horizontalCollision) return;
+        if (mc.player.zza == 0 && mc.player.xxa == 0) return;
 
         double baseY = mc.player.getY();
         double x = mc.player.getX();
@@ -92,14 +92,14 @@ public class InstantStep extends Module {
             if (offset > height.get()) break;
             double jit = noise > 0 ? (Math.random() * 2 - 1) * noise : 0;
             double y = baseY + offset + jit;
-            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(x, y, z, false, false));
+            mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(x, y, z, false, false));
             packetsSent++;
         }
 
         double topY = baseY + height.get();
-        mc.player.setPosition(x, topY, z);
-        mc.player.setVelocity(new Vec3d(mc.player.getVelocity().x, 0.0, mc.player.getVelocity().z));
-        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(x, topY, z, true, true));
+        mc.player.setPos(x, topY, z);
+        mc.player.setDeltaMovement(new Vec3(mc.player.getDeltaMovement().x, 0.0, mc.player.getDeltaMovement().z));
+        mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(x, topY, z, true, true));
         packetsSent++;
         obs.markSent();
 

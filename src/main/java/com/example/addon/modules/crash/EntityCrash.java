@@ -8,12 +8,12 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.vehicle.AbstractBoatEntity;
-import net.minecraft.network.packet.c2s.play.BoatPaddleStateC2SPacket;
-import net.minecraft.network.packet.c2s.play.VehicleMoveC2SPacket;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
+import net.minecraft.network.protocol.game.ServerboundPaddleBoatPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Entity Crash (vehicle move / paddle-state flood)
@@ -102,31 +102,31 @@ public class EntityCrash extends Module {
         int count = amount.get();
         switch (mode.get()) {
             case Boat -> {
-                if (!(vehicle instanceof AbstractBoatEntity)) {
+                if (!(vehicle instanceof AbstractBoat)) {
                     error("You must be in a boat, toggling.");
                     toggle();
                     return;
                 }
                 for (int i = 0; i < count; i++) {
-                    mc.player.networkHandler.sendPacket(new BoatPaddleStateC2SPacket(true, true));
+                    mc.player.connection.send(new ServerboundPaddleBoatPacket(true, true));
                     packetsSent++;
                 }
             }
             case Movement -> {
                 double step = speed.get();
                 for (int i = 0; i < count; i++) {
-                    Vec3d v = vehicle.getEntityPos();
-                    vehicle.setPosition(v.x, v.y + step, v.z);
-                    mc.player.networkHandler.sendPacket(VehicleMoveC2SPacket.fromVehicle(vehicle));
+                    Vec3 v = vehicle.position();
+                    vehicle.setPos(v.x, v.y + step, v.z);
+                    mc.player.connection.send(ServerboundMoveVehiclePacket.fromEntity(vehicle));
                     packetsSent++;
                 }
             }
             case Position -> {
-                BlockPos start = mc.player.getBlockPos();
-                Vec3d end = new Vec3d(start.getX() + .5, start.getY() + 1, start.getZ() + .5);
-                vehicle.updatePosition(end.x, end.y - 1, end.z);
+                BlockPos start = mc.player.blockPosition();
+                Vec3 end = new Vec3(start.getX() + .5, start.getY() + 1, start.getZ() + .5);
+                vehicle.absSnapTo(end.x, end.y - 1, end.z);
                 for (int i = 0; i < count; i++) {
-                    mc.player.networkHandler.sendPacket(VehicleMoveC2SPacket.fromVehicle(vehicle));
+                    mc.player.connection.send(ServerboundMoveVehiclePacket.fromEntity(vehicle));
                     packetsSent++;
                 }
             }
@@ -138,7 +138,7 @@ public class EntityCrash extends Module {
     @EventHandler
     private void onPlaySound(PlaySoundEvent event) {
         if (!noSound.get()) return;
-        String id = event.sound.getId().toString();
+        String id = event.sound.getIdentifier().toString();
         if (id.contains("boat.paddle")) event.cancel();
     }
 

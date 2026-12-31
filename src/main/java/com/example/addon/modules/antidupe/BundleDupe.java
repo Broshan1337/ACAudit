@@ -10,10 +10,10 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.BundleItemSelectedC2SPacket;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundSelectBundleItemPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Bundle Insert/Extract Desync
@@ -27,7 +27,7 @@ import net.minecraft.screen.sync.ItemStackHash;
  *   <li>{@code STALE_REVISION} — a burst of PICKUP clicks on the bundle slot with a STALE
  *       revision (0), so the server sees rapid bundle mutations whose acknowledged state lags.</li>
  *   <li>{@code SELECT_BUNDLE_BURST} — right-click to pick the bundle up, then spam
- *       {@link BundleItemSelectedC2SPacket} (the packet that selects which item is "front" in the
+ *       {@link ServerboundSelectBundleItemPacket} (the packet that selects which item is "front" in the
  *       bundle) many times before putting it back. This is the modern 1.21.2+ bundle mechanism:
  *       rapidly re-selecting the bundle's item index races the server's component update so an
  *       item can be extracted while still counted inside the bundle. This is the distinct vector
@@ -105,7 +105,7 @@ public class BundleDupe extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.player.currentScreenHandler == null) return;
+        if (mc.player == null || mc.player.containerMenu == null) return;
         ticksActive++;
         obs.tick();
 
@@ -114,23 +114,23 @@ public class BundleDupe extends Module {
         else { boolean p = key.get().isPressed(); fire = p && !wasPressed; wasPressed = p; }
         if (!fire) return;
 
-        var handler = mc.player.currentScreenHandler;
-        int syncId = handler.syncId;
+        var handler = mc.player.containerMenu;
+        int syncId = handler.containerId;
         if (mode.get() == Mode.SELECT_BUNDLE_BURST) {
             // Right-click pickup the bundle, spam item-selection, then left-click it back.
-            int rev = handler.getRevision();
-            mc.player.networkHandler.sendPacket(pickup(syncId, rev, (byte) 1)); packetsSent++;
+            int rev = handler.getStateId();
+            mc.player.connection.send(pickup(syncId, rev, (byte) 1)); packetsSent++;
             for (int i = 0; i < burst.get(); i++) {
-                mc.player.networkHandler.sendPacket(new BundleItemSelectedC2SPacket(bundleSlot.get(), bundleIndex.get()));
+                mc.player.connection.send(new ServerboundSelectBundleItemPacket(bundleSlot.get(), bundleIndex.get()));
                 packetsSent++;
             }
-            mc.player.networkHandler.sendPacket(pickup(syncId, handler.getRevision(), (byte) 0)); packetsSent++;
+            mc.player.connection.send(pickup(syncId, handler.getStateId(), (byte) 0)); packetsSent++;
             obs.markFired();
             info("Fired select-bundle burst: %d BundleItemSelected(idx %d) on slot %d.", burst.get(), bundleIndex.get(), bundleSlot.get());
         } else {
-            int rev = staleRevision.get() ? 0 : handler.getRevision();
+            int rev = staleRevision.get() ? 0 : handler.getStateId();
             for (int i = 0; i < burst.get(); i++) {
-                mc.player.networkHandler.sendPacket(pickup(syncId, rev, (byte) 0));
+                mc.player.connection.send(pickup(syncId, rev, (byte) 0));
                 packetsSent++;
             }
             obs.markFired();
@@ -138,9 +138,9 @@ public class BundleDupe extends Module {
         }
     }
 
-    private ClickSlotC2SPacket pickup(int syncId, int rev, byte button) {
-        return new ClickSlotC2SPacket(syncId, rev, (short) (int) bundleSlot.get(), button, SlotActionType.PICKUP,
-            new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY);
+    private ServerboundContainerClickPacket pickup(int syncId, int rev, byte button) {
+        return new ServerboundContainerClickPacket(syncId, rev, (short) (int) bundleSlot.get(), button, ContainerInput.PICKUP,
+            new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY);
     }
 
     @Override

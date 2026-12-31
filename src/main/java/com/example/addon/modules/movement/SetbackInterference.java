@@ -7,8 +7,8 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Setback Interference (check-state-sharing probe)
@@ -94,14 +94,14 @@ public class SetbackInterference extends Module {
 
     private void hop() {
         if (mc.player == null) return;
-        float fwd = mc.player.forwardSpeed, side = mc.player.sidewaysSpeed;
+        float fwd = mc.player.zza, side = mc.player.xxa;
         double f, s;
         if (fwd == 0 && side == 0) { f = 1; s = 0; }
         else { double len = Math.sqrt(fwd * fwd + side * side); f = fwd / len; s = side / len; }
-        double yaw = Math.toRadians(mc.player.getYaw());
+        double yaw = Math.toRadians(mc.player.getYRot());
         double sin = Math.sin(yaw), cos = Math.cos(yaw);
-        Vec3d v = mc.player.getVelocity();
-        mc.player.setVelocity((f * -sin + s * cos) * hopSpeed.get(), v.y, (f * cos + s * sin) * hopSpeed.get());
+        Vec3 v = mc.player.getDeltaMovement();
+        mc.player.setDeltaMovement((f * -sin + s * cos) * hopSpeed.get(), v.y, (f * cos + s * sin) * hopSpeed.get());
         obs.markSent();
     }
 
@@ -147,7 +147,7 @@ public class SetbackInterference extends Module {
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
         obs.onReceive(event.packet);
-        if (event.packet instanceof PlayerPositionLookS2CPacket) sawSetback = true;
+        if (event.packet instanceof ClientboundPlayerPositionPacket) sawSetback = true;
     }
 
     @Override

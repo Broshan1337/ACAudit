@@ -6,15 +6,14 @@ import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.InventoryS2CPacket;
-import net.minecraft.network.packet.s2c.play.ScreenHandlerSlotUpdateS2CPacket;
-import net.minecraft.screen.ScreenHandler;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -46,7 +45,7 @@ import java.util.function.Consumer;
  * markFired / onReceive and prints report().
  */
 public final class DupeObserver {
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
 
     private final Setting<Boolean> observe;
     private final Setting<Integer> window;
@@ -126,13 +125,13 @@ public final class DupeObserver {
 
     public void onReceive(Object packet) {
         if (!observe.get()) return;
-        if (packet instanceof DisconnectS2CPacket d) {
+        if (packet instanceof ClientboundDisconnectPacket d) {
             kicked = true; kickReason = d.reason().getString();
-        } else if (packet instanceof ScreenHandlerSlotUpdateS2CPacket) {
+        } else if (packet instanceof ClientboundContainerSetSlotPacket) {
             confirms++;   // a slot update is the server confirming a click; a position-look is a MOVEMENT setback, not an inventory confirm — don't conflate them
-        } else if (packet instanceof InventoryS2CPacket) {
+        } else if (packet instanceof ClientboundContainerSetContentPacket) {
             resyncs++;
-        } else if (packet instanceof GameMessageS2CPacket m) {
+        } else if (packet instanceof ClientboundSystemChatPacket m) {
             String t = m.content().getString();
             if (!t.isBlank()) {
                 messages++;
@@ -153,16 +152,16 @@ public final class DupeObserver {
     public void survey(Object packet, Consumer<String> printer) {
         onReceive(packet);
         if (!observe.get() || !logResponses.get()) return;
-        if (packet instanceof ScreenHandlerSlotUpdateS2CPacket p)
+        if (packet instanceof ClientboundContainerSetSlotPacket p)
             printer.accept(String.format("Server updated slot %d → %s (syncId %d)",
-                p.getSlot(), p.getStack().getName().getString(), p.getSyncId()));
-        else if (packet instanceof InventoryS2CPacket p)
+                p.getSlot(), p.getItem().getHoverName().getString(), p.getContainerId()));
+        else if (packet instanceof ClientboundContainerSetContentPacket p)
             printer.accept(String.format("Server resynced inventory (syncId %d, %d slots)",
-                p.syncId(), p.contents().size()));
-        else if (packet instanceof GameMessageS2CPacket m) {
+                p.containerId(), p.items().size()));
+        else if (packet instanceof ClientboundSystemChatPacket m) {
             String t = m.content().getString();
             if (!t.isBlank()) printer.accept("[Response] " + t);
-        } else if (packet instanceof DisconnectS2CPacket d) {
+        } else if (packet instanceof ClientboundDisconnectPacket d) {
             String r = d.reason().getString();
             printer.accept("[Disconnect] " + (r == null || r.isBlank() ? "(no reason)" : r));
         }
@@ -171,10 +170,10 @@ public final class DupeObserver {
     private Map<Item, Integer> snapshot() {
         Map<Item, Integer> m = new HashMap<>();
         if (mc.player == null) return m;
-        ScreenHandler h = mc.player.currentScreenHandler;
+        AbstractContainerMenu h = mc.player.containerMenu;
         if (h == null) return m;
         for (int i = 0; i < h.slots.size(); i++) {
-            ItemStack s = h.slots.get(i).getStack();
+            ItemStack s = h.slots.get(i).getItem();
             if (!s.isEmpty()) m.put(s.getItem(), m.getOrDefault(s.getItem(), 0) + s.getCount());
         }
         return m;

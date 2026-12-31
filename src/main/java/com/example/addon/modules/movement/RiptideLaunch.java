@@ -8,9 +8,9 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Riptide Launch (context-spoofed)
@@ -95,25 +95,25 @@ public class RiptideLaunch extends Module {
         double jit = powerJitter.get() > 0 ? (Math.random() * 2 - 1) * powerJitter.get() : 0;
         double sp = Math.max(0.1, power.get() + jit);
 
-        Vec3d look;
+        Vec3 look;
         double noise = vectorNoise.get();
         if (noise > 0) {
-            float pitch = (float)(mc.player.getPitch() + (Math.random() * 2 - 1) * noise);
-            float yaw   = (float)(mc.player.getYaw()   + (Math.random() * 2 - 1) * noise);
+            float pitch = (float)(mc.player.getXRot() + (Math.random() * 2 - 1) * noise);
+            float yaw   = (float)(mc.player.getYRot()   + (Math.random() * 2 - 1) * noise);
             double pitchR = Math.toRadians(pitch), yawR = Math.toRadians(yaw);
             double cosPitch = Math.cos(pitchR);
-            look = new Vec3d(-Math.sin(yawR) * cosPitch, -Math.sin(pitchR), Math.cos(yawR) * cosPitch);
+            look = new Vec3(-Math.sin(yawR) * cosPitch, -Math.sin(pitchR), Math.cos(yawR) * cosPitch);
         } else {
-            look = mc.player.getRotationVector();
+            look = mc.player.getLookAngle();
         }
 
         if (sendUsePacket.get()) {
-            mc.player.networkHandler.sendPacket(new PlayerInteractItemC2SPacket(
-                Hand.MAIN_HAND, 0, mc.player.getPitch(), mc.player.getYaw()));
+            mc.player.connection.send(new ServerboundUseItemPacket(
+                InteractionHand.MAIN_HAND, 0, mc.player.getXRot(), mc.player.getYRot()));
             packetsSent++;
         }
 
-        mc.player.setVelocity(look.x * sp, look.y * sp, look.z * sp);
+        mc.player.setDeltaMovement(look.x * sp, look.y * sp, look.z * sp);
         obs.markSent();
         info("Launched (power %.2f), dry.", sp);
     }

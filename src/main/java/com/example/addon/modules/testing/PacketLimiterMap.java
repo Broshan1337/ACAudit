@@ -8,12 +8,12 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.common.CustomPayloadC2SPacket;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.network.packet.s2c.play.CommandSuggestionsS2CPacket;
-import net.minecraft.util.Hand;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ClientboundCommandSuggestionsPacket;
+import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.world.InteractionHand;
 
 /**
  * AUDIT: Packet Limiter Map (Paper packet-limiter thresholds)
@@ -104,16 +104,16 @@ public class PacketLimiterMap extends Module {
 
     private void send() {
         switch (type.get()) {
-            case SWING -> mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
-            case TAB_COMPLETE -> mc.player.networkHandler.sendPacket(new RequestCommandCompletionsC2SPacket(completionId++, "/a"));
-            case CUSTOM_PAYLOAD -> mc.player.networkHandler.sendPacket(new CustomPayloadC2SPacket(new MalformedPayload(new byte[8])));
+            case SWING -> mc.player.connection.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+            case TAB_COMPLETE -> mc.player.connection.send(new ServerboundCommandSuggestionPacket(completionId++, "/a"));
+            case CUSTOM_PAYLOAD -> mc.player.connection.send(new ServerboundCustomPayloadPacket(new MalformedPayload(new byte[8])));
         }
     }
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (event.packet instanceof CommandSuggestionsS2CPacket) responsesThisInterval++;
-        if (event.packet instanceof DisconnectS2CPacket d && !reported) {
+        if (event.packet instanceof ClientboundCommandSuggestionsPacket) responsesThisInterval++;
+        if (event.packet instanceof ClientboundDisconnectPacket d && !reported) {
             reported = true;
             String r = d.reason().getString();
             boolean limiter = r.toLowerCase().contains("packet") || r.toLowerCase().contains("spam") || r.toLowerCase().contains("too many") || r.toLowerCase().contains("limit");

@@ -6,16 +6,16 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import meteordevelopment.meteorclient.events.game.GameLeftEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
-import meteordevelopment.meteorclient.mixin.HandledScreenAccessor;
+import meteordevelopment.meteorclient.mixin.AbstractContainerScreenAccessor;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 
 /**
  * AUDIT: GUI Clicker
@@ -38,15 +38,15 @@ import net.minecraft.screen.sync.ItemStackHash;
  */
 public class GuiClicker extends Module {
     public enum Click {
-        LEFT(SlotActionType.PICKUP, 0),
-        RIGHT(SlotActionType.PICKUP, 1),
-        SHIFT_LEFT(SlotActionType.QUICK_MOVE, 0),
-        SHIFT_RIGHT(SlotActionType.QUICK_MOVE, 1),
-        DROP(SlotActionType.THROW, 0);
+        LEFT(ContainerInput.PICKUP, 0),
+        RIGHT(ContainerInput.PICKUP, 1),
+        SHIFT_LEFT(ContainerInput.QUICK_MOVE, 0),
+        SHIFT_RIGHT(ContainerInput.QUICK_MOVE, 1),
+        DROP(ContainerInput.THROW, 0);
 
-        final SlotActionType action;
+        final ContainerInput action;
         final int button;
-        Click(SlotActionType action, int button) { this.action = action; this.button = button; }
+        Click(ContainerInput action, int button) { this.action = action; this.button = button; }
     }
 
     private final SettingGroup sgGeneral = this.settings.getDefaultGroup();
@@ -100,30 +100,30 @@ public class GuiClicker extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.player.currentScreenHandler == null) return;
+        if (mc.player == null || mc.player.containerMenu == null) return;
         ticksActive++;
         obs.tick();
-        if (!(mc.currentScreen instanceof HandledScreen<?> screen)) return;
+        if (!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) return;
         if (!key.get().isPressed()) { lastLoggedSlot = -999; return; }
 
-        Slot focused = ((HandledScreenAccessor) screen).meteor$getFocusedSlot();
+        Slot focused = ((AbstractContainerScreenAccessor) screen).meteor$getHoveredSlot();
         if (focused == null) return;
 
-        int slotId = focused.id;
+        int slotId = focused.index;
         if (logHovered.get() && slotId != lastLoggedSlot) {
             info("Spamming slot %d (%s x%d/tick)", slotId, click.get(), clicksPerTick.get());
             lastLoggedSlot = slotId;
         }
 
-        int syncId = mc.player.currentScreenHandler.syncId;
-        int revision = mc.player.currentScreenHandler.getRevision();
+        int syncId = mc.player.containerMenu.containerId;
+        int revision = mc.player.containerMenu.getStateId();
 
         for (int i = 0; i < clicksPerTick.get(); i++) {
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
+            mc.player.connection.send(new ServerboundContainerClickPacket(
                 syncId, revision,
                 (short) slotId, (byte) click.get().button,
                 click.get().action,
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
         obs.markFired();

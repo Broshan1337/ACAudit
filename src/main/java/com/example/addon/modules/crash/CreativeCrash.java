@@ -10,16 +10,15 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.TypedEntityData;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtDouble;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.network.packet.c2s.play.CreativeInventoryActionC2SPacket;
-
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.TypedEntityData;
+import net.minecraft.world.level.block.entity.BlockEntityTypes;
 import java.util.Random;
 
 /**
@@ -84,26 +83,26 @@ public class CreativeCrash extends Module {
         if (mc.player == null) return;
         ticksActive++;
         gr.tick();
-        if (!mc.player.getAbilities().creativeMode) {
+        if (!mc.player.getAbilities().instabuild) {
             error("Requires creative mode, toggling.");
             toggle();
             return;
         }
         if (!cadence.shouldFire()) return;
 
-        NbtCompound tag = new NbtCompound();
-        NbtList pos = new NbtList();
-        pos.add(NbtDouble.of(random.nextInt(0xFFFFFF)));
-        pos.add(NbtDouble.of(255));
-        pos.add(NbtDouble.of(random.nextInt(0xFFFFFF)));
+        CompoundTag tag = new CompoundTag();
+        ListTag pos = new ListTag();
+        pos.add(DoubleTag.valueOf(random.nextInt(0xFFFFFF)));
+        pos.add(DoubleTag.valueOf(255));
+        pos.add(DoubleTag.valueOf(random.nextInt(0xFFFFFF)));
         tag.putString("id", "minecraft:small_fireball");
         tag.put("Pos", pos);
 
         ItemStack stack = new ItemStack(Items.CAMPFIRE);
-        stack.set(DataComponentTypes.BLOCK_ENTITY_DATA, TypedEntityData.create(BlockEntityType.CAMPFIRE, tag));
+        stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(BlockEntityTypes.CAMPFIRE, tag));
 
         for (int i = 0; i < amount.get(); i++) {
-            mc.player.networkHandler.sendPacket(new CreativeInventoryActionC2SPacket(1, stack));
+            mc.player.connection.send(new ServerboundSetCreativeModeSlotPacket(1, stack));
             packetsSent++;
         }
         gr.markFired();

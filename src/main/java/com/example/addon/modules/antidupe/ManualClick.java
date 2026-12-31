@@ -10,9 +10,9 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Manual Click (bring-your-own-payload)
@@ -115,15 +115,15 @@ public class ManualClick extends Module {
         obs.onActivate(); preStress.onActivate(this);
     }
 
-    private SlotActionType resolveAction() {
+    private ContainerInput resolveAction() {
         return switch (action.get()) {
-            case PICKUP -> SlotActionType.PICKUP;
-            case QUICK_MOVE -> SlotActionType.QUICK_MOVE;
-            case SWAP -> SlotActionType.SWAP;
-            case CLONE -> SlotActionType.CLONE;
-            case THROW -> SlotActionType.THROW;
-            case QUICK_CRAFT -> SlotActionType.QUICK_CRAFT;
-            case PICKUP_ALL -> SlotActionType.PICKUP_ALL;
+            case PICKUP -> ContainerInput.PICKUP;
+            case QUICK_MOVE -> ContainerInput.QUICK_MOVE;
+            case SWAP -> ContainerInput.SWAP;
+            case CLONE -> ContainerInput.CLONE;
+            case THROW -> ContainerInput.THROW;
+            case QUICK_CRAFT -> ContainerInput.QUICK_CRAFT;
+            case PICKUP_ALL -> ContainerInput.PICKUP_ALL;
         };
     }
 
@@ -143,30 +143,30 @@ public class ManualClick extends Module {
         }
         if (!fire) return;
 
-        var handler = mc.player.currentScreenHandler;
+        var handler = mc.player.containerMenu;
         int syncId = syncMode.get() == SyncMode.CUSTOM
             ? customSyncId.get()
-            : (handler == null ? 0 : handler.syncId);
+            : (handler == null ? 0 : handler.containerId);
         int revision = switch (revMode.get()) {
-            case CURRENT -> handler == null ? 0 : handler.getRevision();
+            case CURRENT -> handler == null ? 0 : handler.getStateId();
             case ZERO -> 0;
             case CUSTOM -> customRev.get();
         };
 
         // Optionally establish a real non-empty cursor first with a genuine PICKUP.
         if (prePickupSlot.get() >= 0) {
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                syncId, revision, (short) (int) prePickupSlot.get(), (byte) 0, SlotActionType.PICKUP,
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+            mc.player.connection.send(new ServerboundContainerClickPacket(
+                syncId, revision, (short) (int) prePickupSlot.get(), (byte) 0, ContainerInput.PICKUP,
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
 
         for (int i = 0; i < count.get(); i++) {
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
+            mc.player.connection.send(new ServerboundContainerClickPacket(
                 syncId, revision,
                 (short) (int) slot.get(), (byte) (int) button.get(),
                 resolveAction(),
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
         obs.markFired();

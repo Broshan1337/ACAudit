@@ -3,8 +3,6 @@ package com.example.addon.modules.injection;
 import com.example.addon.audit.DetectedPlugins;
 import com.google.gson.Gson;
 import com.google.gson.JsonParser;
-import net.minecraft.client.MinecraftClient;
-
 import java.io.File;
 import java.io.FileReader;
 import java.io.InputStream;
@@ -14,6 +12,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
 
 /**
  * Loads the plugin-specific payload library.
@@ -77,7 +76,7 @@ public final class PluginLibrary {
         } catch (Exception ignored) {}
         // optional user override
         try {
-            File f = new File(MinecraftClient.getInstance().runDirectory, "config/acaudit/plugin_payloads.json");
+            File f = new File(Minecraft.getInstance().gameDirectory, "config/acaudit/plugin_payloads.json");
             if (f.exists()) {
                 try (FileReader fr = new FileReader(f)) {
                     Root r = GSON.fromJson(JsonParser.parseReader(fr), Root.class);

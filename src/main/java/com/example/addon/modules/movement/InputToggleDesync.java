@@ -7,9 +7,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInputC2SPacket;
-import net.minecraft.util.PlayerInput;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
+import net.minecraft.world.entity.player.Input;
 
 /**
  * AUDIT: Input Toggle Desync (sprint/sneak/input pose state)
@@ -76,13 +76,13 @@ public class InputToggleDesync extends Module {
         for (int i = 0; i < togglesPerTick.get(); i++) {
             state = !state;
             switch (mode.get()) {
-                case SPRINT -> mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player,
-                    state ? ClientCommandC2SPacket.Mode.START_SPRINTING : ClientCommandC2SPacket.Mode.STOP_SPRINTING));
-                case SNEAK -> mc.player.networkHandler.sendPacket(new PlayerInputC2SPacket(
-                    new PlayerInput(false, false, false, false, false, state, false))); // toggle sneak flag
+                case SPRINT -> mc.player.connection.send(new ServerboundPlayerCommandPacket(mc.player,
+                    state ? ServerboundPlayerCommandPacket.Action.START_SPRINTING : ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
+                case SNEAK -> mc.player.connection.send(new ServerboundPlayerInputPacket(
+                    new Input(false, false, false, false, false, state, false))); // toggle sneak flag
 
-                case INPUT_FLOOD -> mc.player.networkHandler.sendPacket(new PlayerInputC2SPacket(
-                    new PlayerInput(state, !state, state, !state, state, !state, state)));
+                case INPUT_FLOOD -> mc.player.connection.send(new ServerboundPlayerInputPacket(
+                    new Input(state, !state, state, !state, state, !state, state)));
             }
             packetsSent++;
         }

@@ -1,21 +1,20 @@
 package com.example.addon.audit;
 
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.InventoryS2CPacket;
-import net.minecraft.network.packet.s2c.play.OverlayMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.network.packet.s2c.play.ScreenHandlerSlotUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.SubtitleS2CPacket;
-import net.minecraft.network.packet.s2c.play.TitleS2CPacket;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Generic, module-agnostic observation of one vector's window.
@@ -52,9 +51,9 @@ public final class VectorObservation {
         signals.clear(); sampleMessages.clear();
     }
 
-    public void snapshotPre(ClientPlayerEntity player) { pre = snapshot(player); }
+    public void snapshotPre(LocalPlayer player) { pre = snapshot(player); }
 
-    public void snapshotPost(ClientPlayerEntity player) {
+    public void snapshotPost(LocalPlayer player) {
         if (pre == null) return;
         Map<Item, Integer> post = snapshot(player);
         for (Map.Entry<Item, Integer> e : post.entrySet())
@@ -63,7 +62,7 @@ public final class VectorObservation {
             if (post.getOrDefault(e.getKey(), 0) < e.getValue()) lossEvents++;
     }
 
-    private static Map<Item, Integer> snapshot(ClientPlayerEntity player) {
+    private static Map<Item, Integer> snapshot(LocalPlayer player) {
         Map<Item, Integer> m = new HashMap<>();
         if (player == null) return m;
         // Iterate the live screen handler's slots rather than only the main inventory:
@@ -71,15 +70,15 @@ public final class VectorObservation {
         // GUI dupe actually lands), and when nothing is open the player handler still
         // exposes armor + offhand + crafting in addition to the main inventory. This
         // mirrors DupeObserver.snapshot() so the pipeline and per-module observers agree.
-        var handler = player.currentScreenHandler;
+        var handler = player.containerMenu;
         if (handler != null) {
             for (int i = 0; i < handler.slots.size(); i++) {
-                ItemStack s = handler.slots.get(i).getStack();
+                ItemStack s = handler.slots.get(i).getItem();
                 if (!s.isEmpty()) m.put(s.getItem(), m.getOrDefault(s.getItem(), 0) + s.getCount());
             }
             return m;
         }
-        var main = player.getInventory().getMainStacks();
+        var main = player.getInventory().getNonEquipmentItems();
         for (int i = 0; i < main.size(); i++) {
             ItemStack s = main.get(i);
             if (!s.isEmpty()) m.put(s.getItem(), m.getOrDefault(s.getItem(), 0) + s.getCount());
@@ -90,14 +89,14 @@ public final class VectorObservation {
     public void sampleTps(double tps) { minTps = Math.min(minTps, tps); sawTps = true; }
 
     public void onPacket(Object p) {
-        if (p instanceof PlayerPositionLookS2CPacket) setbacks++;
-        else if (p instanceof InventoryS2CPacket) resyncs++;
-        else if (p instanceof ScreenHandlerSlotUpdateS2CPacket) slotUpdates++;
-        else if (p instanceof GameMessageS2CPacket m) ingest(m.content().getString(), "chat");
-        else if (p instanceof OverlayMessageS2CPacket m) ingest(m.text().getString(), "actionbar");
-        else if (p instanceof TitleS2CPacket m) ingest(m.text().getString(), "title");
-        else if (p instanceof SubtitleS2CPacket m) ingest(m.text().getString(), "title");
-        else if (p instanceof DisconnectS2CPacket d) {
+        if (p instanceof ClientboundPlayerPositionPacket) setbacks++;
+        else if (p instanceof ClientboundContainerSetContentPacket) resyncs++;
+        else if (p instanceof ClientboundContainerSetSlotPacket) slotUpdates++;
+        else if (p instanceof ClientboundSystemChatPacket m) ingest(m.content().getString(), "chat");
+        else if (p instanceof ClientboundSetActionBarTextPacket m) ingest(m.text().getString(), "actionbar");
+        else if (p instanceof ClientboundSetTitleTextPacket m) ingest(m.text().getString(), "title");
+        else if (p instanceof ClientboundSetSubtitleTextPacket m) ingest(m.text().getString(), "title");
+        else if (p instanceof ClientboundDisconnectPacket d) {
             disconnected = true;
             disconnectReason = d.reason().getString();
             ingest(disconnectReason, "kick");

@@ -7,10 +7,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -68,7 +67,7 @@ public class PacketReorder extends Module {
 
     @EventHandler
     private void onSend(PacketEvent.Send event) {
-        if (!(event.packet instanceof PlayerMoveC2SPacket || event.packet instanceof PlayerActionC2SPacket)) return;
+        if (!(event.packet instanceof ServerboundMovePlayerPacket || event.packet instanceof ServerboundPlayerActionPacket)) return;
         lastEvent = event;
         buffer.add(event.packet);
         event.cancel();
@@ -92,7 +91,7 @@ public class PacketReorder extends Module {
                 lastEvent.sendSilently(pkt);
                 packetsSent++;
             } else if (mc.player != null) {
-                mc.player.networkHandler.getConnection().send(pkt);
+                mc.player.connection.getConnection().send(pkt);
                 packetsSent++;
             }
         }

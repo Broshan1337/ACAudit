@@ -12,9 +12,9 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Error Crash (malformed click parameters → server exception)
@@ -80,26 +80,26 @@ public class ErrorCrash extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (mc.player == null || mc.player.currentScreenHandler == null) return;
+        if (mc.player == null || mc.player.containerMenu == null) return;
         ticksActive++;
         gr.tick();
         if (!cadence.shouldFire()) return;
-        var handler = mc.player.currentScreenHandler;
-        int syncId = handler.syncId;
+        var handler = mc.player.containerMenu;
+        int syncId = handler.containerId;
         for (int i = 0; i < amount.get(); i++) {
-            ClickSlotC2SPacket pkt = switch (mode.get()) {
+            ServerboundContainerClickPacket pkt = switch (mode.get()) {
                 // every field garbage
-                case MALFORMED -> new ClickSlotC2SPacket(syncId, 123344, (short) 2957234, (byte) 99,
-                    SlotActionType.PICKUP, new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY);
+                case MALFORMED -> new ServerboundContainerClickPacket(syncId, 123344, (short) 2957234, (byte) 99,
+                    ContainerInput.PICKUP, new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY);
                 // valid syncId, valid revision, valid slot 0 — but QUICK_CRAFT with a
                 // PICKUP-style button code is an action/button pairing that cannot occur
-                case IMPOSSIBLE_COMBO -> new ClickSlotC2SPacket(syncId, handler.getRevision(), (short) 0, (byte) 99,
-                    SlotActionType.QUICK_CRAFT, new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY);
+                case IMPOSSIBLE_COMBO -> new ServerboundContainerClickPacket(syncId, handler.getStateId(), (short) 0, (byte) 99,
+                    ContainerInput.QUICK_CRAFT, new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY);
                 // SWAP with an out-of-range hotbar button (-1) — folded from window-crash
-                case SWAP_OOB -> new ClickSlotC2SPacket(syncId, handler.getRevision(), (short) 36, (byte) -1,
-                    SlotActionType.SWAP, new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY);
+                case SWAP_OOB -> new ServerboundContainerClickPacket(syncId, handler.getStateId(), (short) 36, (byte) -1,
+                    ContainerInput.SWAP, new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY);
             };
-            mc.player.networkHandler.sendPacket(pkt);
+            mc.player.connection.send(pkt);
             packetsSent++;
         }
         gr.markFired();

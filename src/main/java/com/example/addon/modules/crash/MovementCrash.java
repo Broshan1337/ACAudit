@@ -13,9 +13,8 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.util.math.Vec3d;
-
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.world.phys.Vec3;
 import java.util.Random;
 
 /**
@@ -132,9 +131,9 @@ public class MovementCrash extends Module {
         int rate = rampMode.get() ? currentRate : packets.get();
         if (rampMode.get()) currentRate += rampStep.get();
         rate = gr.scale(rate);   // apply CrashSafety PROBE ramp + intensity cap
-        Vec3d pos = mc.player.getEntityPos();
+        Vec3 pos = mc.player.position();
         for (int i = 0; i < rate; i++) {
-            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.Full(
+            mc.player.connection.send(new ServerboundMovePlayerPacket.PosRot(
                 pos.x + jitter(1), pos.y + jitter(1), pos.z + jitter(1),
                 (float) (random.nextDouble() * 90), (float) (random.nextDouble() * 180),
                 true, false));
@@ -147,7 +146,7 @@ public class MovementCrash extends Module {
         // Each tick advance by an almost-legal-but-impossible horizontal step, on the ground.
         subtleX += subtleSpeed.get();
         double y = mc.player.getY();
-        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(
+        mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(
             subtleX, y, subtleZ, true, false));
         packetsSent++;
     }

@@ -8,7 +8,7 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.TeleportConfirmC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 
 /**
  * AUDIT: Confirm Desync
@@ -59,7 +59,7 @@ public class ConfirmDesync extends Module {
 
     @EventHandler
     private void onSend(PacketEvent.Send event) {
-        if (!(event.packet instanceof TeleportConfirmC2SPacket)) return;
+        if (!(event.packet instanceof ServerboundAcceptTeleportationPacket)) return;
         ticksActive++;
         event.cancel();
         withheld++;

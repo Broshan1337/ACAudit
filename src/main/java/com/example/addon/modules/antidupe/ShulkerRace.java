@@ -10,14 +10,14 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.phys.BlockHitResult;
 
 /**
  * AUDIT: Shulker Race (open-vs-break)
@@ -91,7 +91,7 @@ public class ShulkerRace extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         ticksActive++;
         obs.tick();
         boolean p = key.get().isPressed();
@@ -99,16 +99,16 @@ public class ShulkerRace extends Module {
         wasPressed = p;
         if (!fire) return;
 
-        if (!(mc.crosshairTarget instanceof BlockHitResult hit)) {
+        if (!(mc.hitResult instanceof BlockHitResult hit)) {
             warning("Not looking at a block.");
             return;
         }
         BlockPos pos = hit.getBlockPos();
-        if (!(mc.world.getBlockState(pos).getBlock() instanceof ShulkerBoxBlock)) {
+        if (!(mc.level.getBlockState(pos).getBlock() instanceof ShulkerBoxBlock)) {
             warning("Crosshair block is not a shulker.");
             return;
         }
-        Direction dir = hit.getSide();
+        Direction dir = hit.getDirection();
 
         if (order.get() == Order.GRAB_THEN_BREAK) {
             if (grab.get()) grabContents();
@@ -122,29 +122,29 @@ public class ShulkerRace extends Module {
     }
 
     private void grabContents() {
-        var handler = mc.player.currentScreenHandler;
+        var handler = mc.player.containerMenu;
         if (handler == null) return;
         int containerSlots = handler.slots.size() - 36; // player inv is always 36 trailing slots
         if (containerSlots <= 0) return;
-        int syncId = handler.syncId;
-        int rev = staleRevision.get() ? 0 : handler.getRevision();
+        int syncId = handler.containerId;
+        int rev = staleRevision.get() ? 0 : handler.getStateId();
         for (int i = 0; i < containerSlots; i++) {
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                syncId, rev, (short) i, (byte) 0, SlotActionType.QUICK_MOVE,
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+            mc.player.connection.send(new ServerboundContainerClickPacket(
+                syncId, rev, (short) i, (byte) 0, ContainerInput.QUICK_MOVE,
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
     }
 
     private void breakAt(BlockPos pos, Direction dir) {
-        mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-            PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, pos, dir));
+        mc.player.connection.send(new ServerboundPlayerActionPacket(
+            ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, pos, dir));
             packetsSent++;
-        mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-            PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK, pos, dir));
+        mc.player.connection.send(new ServerboundPlayerActionPacket(
+            ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, pos, dir));
             packetsSent++;
-        mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-            PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, pos, dir));
+        mc.player.connection.send(new ServerboundPlayerActionPacket(
+            ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, pos, dir));
             packetsSent++;
     }
 

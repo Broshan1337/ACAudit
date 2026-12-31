@@ -7,9 +7,8 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.common.KeepAliveC2SPacket;
-
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
@@ -107,7 +106,7 @@ public class PingSpoof extends Module {
 
     @EventHandler
     private void onSend(PacketEvent.Send event) {
-        if (!(event.packet instanceof KeepAliveC2SPacket)) return;
+        if (!(event.packet instanceof ServerboundKeepAlivePacket)) return;
         lastEvent = event;
         long base = maxWindow.get() ? 29000L : delayMs.get();
         long delay;
@@ -134,7 +133,7 @@ public class PingSpoof extends Module {
         while (!queue.isEmpty() && queue.peek().releaseAt() <= now) {
             Packet<?> p = queue.poll().packet();
             if (lastEvent != null) { lastEvent.sendSilently(p); packetsSent++; }
-            else if (mc.player != null) { mc.player.networkHandler.getConnection().send(p); packetsSent++; }
+            else if (mc.player != null) { mc.player.connection.getConnection().send(p); packetsSent++; }
         }
     }
 
@@ -142,7 +141,7 @@ public class PingSpoof extends Module {
         while (!queue.isEmpty()) {
             Packet<?> p = queue.poll().packet();
             if (lastEvent != null) { lastEvent.sendSilently(p); }
-            else if (mc.player != null) { mc.player.networkHandler.getConnection().send(p); }
+            else if (mc.player != null) { mc.player.connection.getConnection().send(p); }
         }
     }
 

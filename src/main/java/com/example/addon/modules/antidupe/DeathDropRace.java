@@ -9,12 +9,12 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Death Item-Drop Race (axis 7, precise)
@@ -93,17 +93,17 @@ public class DeathDropRace extends Module {
         wasLow = low;
 
         if (!window.shouldFire()) return;
-        var handler = mc.player.currentScreenHandler;
-        int syncId = handler.syncId;
-        int rev = handler.getRevision();
+        var handler = mc.player.containerMenu;
+        int syncId = handler.containerId;
+        int rev = handler.getStateId();
         short s = (short) (int) slot.get();
         switch (op.get()) {
-            case THROW -> mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                syncId, rev, s, (byte) 1, SlotActionType.THROW, new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
-            case QUICK_MOVE -> mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                syncId, rev, s, (byte) 0, SlotActionType.QUICK_MOVE, new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
-            case OFFHAND_SWAP -> mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                PlayerActionC2SPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ORIGIN, Direction.DOWN));
+            case THROW -> mc.player.connection.send(new ServerboundContainerClickPacket(
+                syncId, rev, s, (byte) 1, ContainerInput.THROW, new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
+            case QUICK_MOVE -> mc.player.connection.send(new ServerboundContainerClickPacket(
+                syncId, rev, s, (byte) 0, ContainerInput.QUICK_MOVE, new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
+            case OFFHAND_SWAP -> mc.player.connection.send(new ServerboundPlayerActionPacket(
+                ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN));
         }
         packetsSent++;
         obs.markFired();

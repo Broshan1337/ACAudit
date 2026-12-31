@@ -10,10 +10,10 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Auto Race-on-Open
@@ -77,7 +77,7 @@ public class AutoRaceOnOpen extends Module {
 
     @EventHandler
     private void onOpenScreen(OpenScreenEvent event) {
-        if (event.screen instanceof HandledScreen) burst = duration.get();
+        if (event.screen instanceof AbstractContainerScreen) burst = duration.get();
     }
 
     @EventHandler
@@ -85,21 +85,21 @@ public class AutoRaceOnOpen extends Module {
         ticksActive++;
         obs.tick();
         if (burst <= 0) return;
-        if (mc.player == null || mc.player.currentScreenHandler == null) { burst = 0; return; }
+        if (mc.player == null || mc.player.containerMenu == null) { burst = 0; return; }
 
-        var handler = mc.player.currentScreenHandler;
+        var handler = mc.player.containerMenu;
         int total = handler.slots.size();
         int containerSlots = total - 36;
         int hi = target.get() == Target.ALL_SLOTS ? total : Math.max(0, containerSlots);
-        int syncId = handler.syncId;
-        int rev = handler.getRevision();
-        SlotActionType act = action.get() == Action.PICKUP ? SlotActionType.PICKUP : SlotActionType.QUICK_MOVE;
+        int syncId = handler.containerId;
+        int rev = handler.getStateId();
+        ContainerInput act = action.get() == Action.PICKUP ? ContainerInput.PICKUP : ContainerInput.QUICK_MOVE;
 
         for (int slot = 0; slot < hi; slot++) {
             for (int c = 0; c < clicksPerSlot.get(); c++) {
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
+                mc.player.connection.send(new ServerboundContainerClickPacket(
                     syncId, rev, (short) slot, (byte) 0, act,
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
             }
         }

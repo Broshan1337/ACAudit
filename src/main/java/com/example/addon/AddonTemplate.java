@@ -128,19 +128,19 @@ public class AddonTemplate extends MeteorAddon {
     public static final HudGroup HUD_GROUP         = new HudGroup("Example");
 
     /** Register a C2S custom-payload type, skipping channels Minecraft already reserves. */
-    private static <T extends net.minecraft.network.packet.CustomPayload> void registerPayload(
-            net.minecraft.network.packet.CustomPayload.Id<T> id,
-            net.minecraft.network.codec.PacketCodec<? super net.minecraft.network.RegistryByteBuf, T> codec) {
+    private static <T extends net.minecraft.network.protocol.common.custom.CustomPacketPayload> void registerPayload(
+            net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<T> id,
+            net.minecraft.network.codec.StreamCodec<? super net.minecraft.network.RegistryFriendlyByteBuf, T> codec) {
         try {
-            net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playC2S().register(id, codec);
+            net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.serverboundPlay().register(id, codec);
         } catch (IllegalArgumentException e) {
             LOG.info("Plugin channel {} already registered — skipping.", id.id());
         }
     }
 
     /** Register a plugin-message channel on demand (for the packet-script sender), ignoring already-registered. */
-    public static void ensureChannelRegistered(net.minecraft.util.Identifier ch) {
-        registerPayload(new net.minecraft.network.packet.CustomPayload.Id<>(ch),
+    public static void ensureChannelRegistered(net.minecraft.resources.Identifier ch) {
+        registerPayload(new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(ch),
                         com.example.addon.modules.testing.PluginChannelPayload.codec(ch));
     }
 
@@ -156,11 +156,11 @@ public class AddonTemplate extends MeteorAddon {
         // minecraft:register / minecraft:unregister are RESERVED — vanilla already
         // registers a payload type for them, so re-registering throws. We register
         // our custom bungeecord:main and skip any that are already taken.
-        for (net.minecraft.util.Identifier ch : new net.minecraft.util.Identifier[]{
+        for (net.minecraft.resources.Identifier ch : new net.minecraft.resources.Identifier[]{
                 com.example.addon.modules.testing.PluginMessageProbe.BUNGEE,
                 com.example.addon.modules.testing.PluginMessageProbe.REGISTER,
                 com.example.addon.modules.testing.PluginMessageProbe.UNREGISTER}) {
-            registerPayload(new net.minecraft.network.packet.CustomPayload.Id<>(ch),
+            registerPayload(new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(ch),
                             com.example.addon.modules.testing.PluginChannelPayload.codec(ch));
         }
 

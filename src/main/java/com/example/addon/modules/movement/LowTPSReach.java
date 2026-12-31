@@ -8,11 +8,11 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.util.Hand;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 
 /**
  * AUDIT: Low-TPS Reach (lag-leniency reach probe)
@@ -81,20 +81,20 @@ public class LowTPSReach extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         if (++tickTimer < interval.get()) return;
         tickTimer = 0;
 
         Entity best = null; double bestDist = Double.MAX_VALUE;
-        for (Entity e : mc.world.getEntities()) {
+        for (Entity e : mc.level.entitiesForRendering()) {
             if (e == mc.player || !(e instanceof LivingEntity) || !e.isAlive()) continue;
             double d = mc.player.distanceTo(e);
             if (d > normalReach.get() && d <= maxReach.get() && d < bestDist) { best = e; bestDist = d; }
         }
         if (best == null) return;
 
-        mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
-        mc.player.networkHandler.sendPacket(PlayerInteractEntityC2SPacket.attack(best, mc.player.isSneaking()));
+        mc.player.connection.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+        mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundAttackPacket(best.getId()));
         attempts++;
         maxDistAttempted = Math.max(maxDistAttempted, bestDist);
         double t = tps();

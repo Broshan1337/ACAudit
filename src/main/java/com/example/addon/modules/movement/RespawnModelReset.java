@@ -7,9 +7,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClientStatusC2SPacket;
-import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Respawn Model Reset (AC state continuity across respawn)
@@ -75,21 +75,21 @@ public class RespawnModelReset extends Module {
         ticksActive++;
         obs.tick();
 
-        if (autoRespawn.get() && mc.player.isDead() && !respawnRequested) {
-            mc.player.networkHandler.sendPacket(new ClientStatusC2SPacket(ClientStatusC2SPacket.Mode.PERFORM_RESPAWN));
+        if (autoRespawn.get() && mc.player.isDeadOrDying() && !respawnRequested) {
+            mc.player.connection.send(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
             respawnRequested = true;
         }
 
         if (probeWindow > 0) {
             probeWindow--;
-            float fwd = mc.player.forwardSpeed, side = mc.player.sidewaysSpeed;
+            float fwd = mc.player.zza, side = mc.player.xxa;
             double f, s;
             if (fwd == 0 && side == 0) { f = 1; s = 0; }
             else { double len = Math.sqrt(fwd * fwd + side * side); f = fwd / len; s = side / len; }
-            double yaw = Math.toRadians(mc.player.getYaw());
+            double yaw = Math.toRadians(mc.player.getYRot());
             double sin = Math.sin(yaw), cos = Math.cos(yaw);
-            Vec3d v = mc.player.getVelocity();
-            mc.player.setVelocity((f * -sin + s * cos) * hopSpeed.get(), v.y, (f * cos + s * sin) * hopSpeed.get());
+            Vec3 v = mc.player.getDeltaMovement();
+            mc.player.setDeltaMovement((f * -sin + s * cos) * hopSpeed.get(), v.y, (f * cos + s * sin) * hopSpeed.get());
             obs.markSent();
         }
     }
@@ -97,7 +97,7 @@ public class RespawnModelReset extends Module {
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
         obs.onReceive(event.packet);
-        if (event.packet instanceof PlayerRespawnS2CPacket) {
+        if (event.packet instanceof ClientboundRespawnPacket) {
             respawns++;
             respawnRequested = false;
             probeWindow = windowTicks.get();   // open the post-respawn probe window

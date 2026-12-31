@@ -7,12 +7,12 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.common.CustomPayloadC2SPacket;
-import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 
 /**
  * AUDIT: Plugin Channel / Metadata Flood
@@ -105,27 +105,27 @@ public class ChannelFlood extends Module {
         byte[] body = new byte[payloadBytes.get()];
         // fill with a non-zero pattern so it is not trivially compressible/empty
         for (int i = 0; i < body.length; i++) body[i] = (byte) (i & 0xFF);
-        mc.player.networkHandler.sendPacket(new CustomPayloadC2SPacket(new MalformedPayload(body)));
+        mc.player.connection.send(new ServerboundCustomPayloadPacket(new MalformedPayload(body)));
             packetsSent++;
     }
 
     private void sendSprintToggle() {
         sprintState = !sprintState;
-        mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player,
-            sprintState ? ClientCommandC2SPacket.Mode.START_SPRINTING
-                        : ClientCommandC2SPacket.Mode.STOP_SPRINTING));
+        mc.player.connection.send(new ServerboundPlayerCommandPacket(mc.player,
+            sprintState ? ServerboundPlayerCommandPacket.Action.START_SPRINTING
+                        : ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
             packetsSent++;
     }
 
     private void sendHeldSlot() {
         slotIdx = (slotIdx + 1) % 9;
-        mc.player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(slotIdx));
+        mc.player.connection.send(new ServerboundSetCarriedItemPacket(slotIdx));
             packetsSent++;
     }
 
     private void sendOffhandSwap() {
-        mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-            PlayerActionC2SPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ORIGIN, Direction.DOWN));
+        mc.player.connection.send(new ServerboundPlayerActionPacket(
+            ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN));
             packetsSent++;
     }
 

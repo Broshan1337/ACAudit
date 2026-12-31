@@ -10,9 +10,9 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
 
 /**
  * AUDIT: Block Interaction Spam (plugin event hook overhead)
@@ -70,14 +70,14 @@ public class BlockInteractionSpam extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         ticksActive++;
         gr.tick();
-        if (!(mc.crosshairTarget instanceof BlockHitResult hit)) return;
+        if (!(mc.hitResult instanceof BlockHitResult hit)) return;
         if (!cadence.shouldFire()) return;
         for (int i = 0; i < interactsPerTick.get(); i++) {
-            mc.player.networkHandler.sendPacket(new PlayerInteractBlockC2SPacket(
-                Hand.MAIN_HAND, hit, sequence++));
+            mc.player.connection.send(new ServerboundUseItemOnPacket(
+                InteractionHand.MAIN_HAND, hit, sequence++));
             packetsSent++;
         }
         gr.markFired();

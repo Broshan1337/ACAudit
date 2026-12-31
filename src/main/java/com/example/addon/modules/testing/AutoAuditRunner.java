@@ -16,11 +16,10 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
-import net.minecraft.client.network.ServerAddress;
-import net.minecraft.client.network.ServerInfo;
-
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -143,7 +142,7 @@ public class AutoAuditRunner extends Module {
     private long phaseStart;
     private Finding lastFinding;
     private boolean lastDegraded;
-    private ServerInfo serverInfo;
+    private ServerData serverInfo;
     private int rejoinsUsed;
     private long rejoinedAt;
     private double baselineTps = -1;   // captured at run start, before crash vectors degrade the tick loop
@@ -155,13 +154,13 @@ public class AutoAuditRunner extends Module {
 
     @Override
     public void onActivate() {
-        if (mc.world == null || mc.player == null) { error("Join a server first."); toggle(); return; }
+        if (mc.level == null || mc.player == null) { error("Join a server first."); toggle(); return; }
         health = Modules.get().get(ServerHealthMonitor.class);
         platformProbe = Modules.get().get("platform-probe");
-        serverInfo = mc.getCurrentServerEntry();
+        serverInfo = mc.getCurrentServer();
         rejoinsUsed = 0; lastFinding = null; lastDegraded = false; baselineTps = -1;
 
-        String address = serverInfo != null ? serverInfo.address : (mc.isInSingleplayer() ? "singleplayer" : "unknown");
+        String address = serverInfo != null ? serverInfo.ip : (mc.isLocalServer() ? "singleplayer" : "unknown");
         if (!preflight(address)) { toggle(); return; }
 
         buildPlan();
@@ -244,7 +243,7 @@ public class AutoAuditRunner extends Module {
 
     private boolean preflight(String address) {
         if (!safetyChecks.get()) return true;
-        boolean local = mc.isInSingleplayer() || isLocal(address);
+        boolean local = mc.isLocalServer() || isLocal(address);
         info("Pre-flight: server=%s  %s", address, local ? "LOCAL ✓" : "REMOTE");
         if (!local && !iOwnServer.get()) {
             error("Remote server '%s'. Enable Safety > i-own-this-server to confirm you are authorised, or connect to a local test server.", address);
@@ -332,7 +331,7 @@ public class AutoAuditRunner extends Module {
         if (phase == Phase.DONE) return;
 
         if (phase == Phase.REJOIN_WAIT) {
-            if (mc.world == null || mc.player == null) return;             // still reconnecting
+            if (mc.level == null || mc.player == null) return;             // still reconnecting
             if (rejoinedAt == 0) return;
             boolean settled = System.currentTimeMillis() - rejoinedAt >= stabilizeSecs.get() * 1000L
                 && health != null && health.isWarm() && health.getTps() >= recoverTo.get();
@@ -400,7 +399,7 @@ public class AutoAuditRunner extends Module {
         if (autoRejoin.get() && serverInfo != null && rejoinsUsed < rejoinTries.get()) {
             rejoinsUsed++;
             phase = Phase.REJOIN_WAIT; rejoinedAt = 0;
-            info("Auto-rejoin %d/%d to %s …", rejoinsUsed, rejoinTries.get(), serverInfo.address);
+            info("Auto-rejoin %d/%d to %s …", rejoinsUsed, rejoinTries.get(), serverInfo.ip);
             reconnect();
             // stay active across the reconnect
         } else {
@@ -421,10 +420,10 @@ public class AutoAuditRunner extends Module {
     }
 
     private void reconnect() {
-        final ServerInfo info = serverInfo;
+        final ServerData info = serverInfo;
         mc.execute(() -> {
             try {
-                ConnectScreen.connect(new TitleScreen(), mc, ServerAddress.parse(info.address), info, false, null);
+                ConnectScreen.startConnecting(new TitleScreen(), mc, ServerAddress.parseString(info.ip), info, false, null);
             } catch (Throwable t) {
                 error("Reconnect failed: %s", t.getMessage());
                 if (report != null) report.addNote("Reconnect failed: " + t.getMessage());
@@ -446,11 +445,11 @@ public class AutoAuditRunner extends Module {
         if (platformProbe instanceof PlatformProbe pp)
             report.setPlatform(pp.getBrand(), pp.getPlatform());
         if (compareToLast.get()) {
-            File prev = AuditReport.latestJson(mc.runDirectory, null);
+            File prev = AuditReport.latestJson(mc.gameDirectory, null);
             if (prev != null) for (String l : report.diffAgainst(prev)) report.addNote(l);
         }
         if (saveFile.get()) {
-            File json = report.save(mc.runDirectory, "audit");
+            File json = report.save(mc.gameDirectory, "audit");
             if (json != null) info("Report saved: %s(.txt/.md/.json)",
                 json.getAbsolutePath().replaceAll("\\.json$", ""));
             else error("Failed to save report.");

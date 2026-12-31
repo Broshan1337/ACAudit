@@ -9,10 +9,10 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.SelectMerchantTradeC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Cross-Context Transaction Overlap (axis 4)
@@ -86,14 +86,14 @@ public class TradeShopOverlap extends Module {
         if (!window.armed()) window.arm();
         if (!window.shouldFire()) return;
 
-        var h = mc.player.currentScreenHandler;
+        var h = mc.player.containerMenu;
         // Context A: the open container.
-        mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-            h.syncId, h.getRevision(), (short) (int) slot.get(), (byte) 0, SlotActionType.QUICK_MOVE,
-            new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+        mc.player.connection.send(new ServerboundContainerClickPacket(
+            h.containerId, h.getStateId(), (short) (int) slot.get(), (byte) 0, ContainerInput.QUICK_MOVE,
+            new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
         packetsSent++;
         // Context B: a villager trade selection, same tick.
-        mc.player.networkHandler.sendPacket(new SelectMerchantTradeC2SPacket(tradeId.get()));
+        mc.player.connection.send(new ServerboundSelectTradePacket(tradeId.get()));
         packetsSent++;
         obs.markFired();
     }

@@ -7,11 +7,11 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.EntityHitResult;
 
 /**
  * AUDIT: Entity Interaction Spam
@@ -84,7 +84,7 @@ public class EntitySpam extends Module {
         ticksActive++;
         gr.tick();
         if (!cadence.shouldFire()) return;
-        Entity crosshair = (mc.crosshairTarget instanceof EntityHitResult ehr) ? ehr.getEntity() : null;
+        Entity crosshair = (mc.hitResult instanceof EntityHitResult ehr) ? ehr.getEntity() : null;
         if (latchTarget.get()) {
             if (crosshair != null) latched = crosshair;   // latch the most recent target, keep it after removal
         } else {
@@ -99,17 +99,17 @@ public class EntitySpam extends Module {
 
         for (int i = 0; i < perTick.get(); i++) {
             if (mode.get() != Mode.RAPID_SWING && real != null) {
-                mc.player.networkHandler.sendPacket(
-                    PlayerInteractEntityC2SPacket.attack(real, mc.player.isSneaking()));
+                mc.player.connection.send(
+                    new net.minecraft.network.protocol.game.ServerboundAttackPacket(real.getId()));
             packetsSent++;
-                mc.player.networkHandler.sendPacket(
-                    PlayerInteractEntityC2SPacket.interact(real, mc.player.isSneaking(), Hand.MAIN_HAND));
+                mc.player.connection.send(
+                    new ServerboundInteractPacket(real.getId(), InteractionHand.MAIN_HAND, net.minecraft.world.phys.Vec3.ZERO, mc.player.isShiftKeyDown()));
             packetsSent++;
             }
             if (mode.get() != Mode.REAL_ONLY) {
-                mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
+                mc.player.connection.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
             packetsSent++;
-                mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.OFF_HAND));
+                mc.player.connection.send(new ServerboundSwingPacket(InteractionHand.OFF_HAND));
             packetsSent++;
             }
         }

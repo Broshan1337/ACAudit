@@ -103,7 +103,7 @@ public class JumpArcForge extends Module {
         else { boolean p = key.get().isPressed(); fire = p && !wasPressed; wasPressed = p; }
         if (!fire) return;
 
-        double yaw = Math.toRadians(mc.player.getYaw());
+        double yaw = Math.toRadians(mc.player.getYRot());
         double dirX = -Math.sin(yaw), dirZ = Math.cos(yaw);
         int n = arcTicks.get();
         double h = peak.get();

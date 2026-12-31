@@ -8,11 +8,11 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.common.ClientOptionsC2SPacket;
-import net.minecraft.network.packet.c2s.common.SyncedClientOptions;
-import net.minecraft.network.packet.c2s.config.ReadyC2SPacket;
-import net.minecraft.network.packet.c2s.play.AcknowledgeChunksC2SPacket;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.common.ServerboundClientInformationPacket;
+import net.minecraft.network.protocol.configuration.ServerboundFinishConfigurationPacket;
+import net.minecraft.network.protocol.game.ServerboundChunkBatchReceivedPacket;
+import net.minecraft.server.level.ClientInformation;
 
 /**
  * AUDIT: Session / Protocol-State Anomaly
@@ -20,13 +20,13 @@ import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
  * <p>Probes the connection-level state machine rather than gameplay:
  * <ul>
  *   <li>{@code NEVER_ACK_CHUNKS} — SUPPRESS the client's outbound chunk acknowledgments
- *       ({@link AcknowledgeChunksC2SPacket}, Paper/vanilla flow-control) while you keep moving and
+ *       ({@link ServerboundChunkBatchReceivedPacket}, Paper/vanilla flow-control) while you keep moving and
  *       interacting. A correct server throttles or eventually force-closes a client that never
  *       acknowledges chunks; a lax one keeps streaming and lets you interact with chunks it thinks
  *       you never loaded. (This is the one genuinely novel ack vector — "acknowledge fake/duplicate
  *       chunks" is a misread of the protocol: the packet is a single desired-rate float, already
  *       abused by chunk-ack-spoof.)</li>
- *   <li>{@code CLIENT_SETTINGS_SPAM} — resend {@link ClientOptionsC2SPacket} every tick; tests
+ *   <li>{@code CLIENT_SETTINGS_SPAM} — resend {@link ServerboundClientInformationPacket} every tick; tests
  *       whether the server re-applies/reallocates per update or only at login.</li>
  *   <li>{@code CONFIG_IN_PLAY} — attempt to send a CONFIG-phase packet during PLAY (protocol-state
  *       confusion). Expected result on vanilla protocol: the client's play encoder REJECTS it
@@ -73,7 +73,7 @@ public class SessionAnomaly extends Module {
 
     private void tryConfigInPlay() {
         try {
-            mc.player.networkHandler.sendPacket(ReadyC2SPacket.INSTANCE);
+            mc.player.connection.send(ServerboundFinishConfigurationPacket.INSTANCE);
             info("Config-phase ReadyC2SPacket was accepted by the client encoder and sent — watch for a server kick (protocol violation).");
         } catch (Throwable t) {
             info("Client play-encoder REJECTED the config packet locally (%s) — protocol-state confusion is NOT client-reachable on vanilla protocol. Honest negative.",
@@ -84,7 +84,7 @@ public class SessionAnomaly extends Module {
 
     @EventHandler
     private void onSend(PacketEvent.Send event) {
-        if (mode.get() == Mode.NEVER_ACK_CHUNKS && event.packet instanceof AcknowledgeChunksC2SPacket) {
+        if (mode.get() == Mode.NEVER_ACK_CHUNKS && event.packet instanceof ServerboundChunkBatchReceivedPacket) {
             event.cancel();
             acksSuppressed++;
         }
@@ -95,7 +95,7 @@ public class SessionAnomaly extends Module {
         if (mc.player == null) return;
         if (mode.get() == Mode.CLIENT_SETTINGS_SPAM) {
             for (int i = 0; i < settingsPerTick.get(); i++) {
-                mc.player.networkHandler.sendPacket(new ClientOptionsC2SPacket(SyncedClientOptions.createDefault()));
+                mc.player.connection.send(new ServerboundClientInformationPacket(ClientInformation.createDefault()));
                 sent++;
             }
         }
@@ -103,7 +103,7 @@ public class SessionAnomaly extends Module {
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (event.packet instanceof DisconnectS2CPacket d)
+        if (event.packet instanceof ClientboundDisconnectPacket d)
             info("Disconnect: %s", KickClassifier.describe(d.reason().getString()));
     }
 

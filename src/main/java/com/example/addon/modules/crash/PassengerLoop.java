@@ -11,10 +11,10 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.EntityHitResult;
 
 /**
  * AUDIT: Passenger Mount Loop
@@ -86,18 +86,18 @@ public class PassengerLoop extends Module {
         gr.tick();
         if (!cadence.shouldFire()) return;
 
-        Entity looked = (mc.crosshairTarget instanceof EntityHitResult ehr) ? ehr.getEntity() : null;
+        Entity looked = (mc.hitResult instanceof EntityHitResult ehr) ? ehr.getEntity() : null;
         Entity vehicle = includeVehicle.get() ? mc.player.getVehicle() : null;
         if (looked == null && vehicle == null) return;
 
         for (int i = 0; i < perTick.get(); i++) {
             if (looked != null)
-                mc.player.networkHandler.sendPacket(
-                    PlayerInteractEntityC2SPacket.interact(looked, mc.player.isSneaking(), Hand.MAIN_HAND));
+                mc.player.connection.send(
+                    new ServerboundInteractPacket(looked.getId(), InteractionHand.MAIN_HAND, net.minecraft.world.phys.Vec3.ZERO, mc.player.isShiftKeyDown()));
             packetsSent++;
             if (vehicle != null)
-                mc.player.networkHandler.sendPacket(
-                    PlayerInteractEntityC2SPacket.interact(vehicle, mc.player.isSneaking(), Hand.MAIN_HAND));
+                mc.player.connection.send(
+                    new ServerboundInteractPacket(vehicle.getId(), InteractionHand.MAIN_HAND, net.minecraft.world.phys.Vec3.ZERO, mc.player.isShiftKeyDown()));
             packetsSent++;
         }
         gr.markFired();

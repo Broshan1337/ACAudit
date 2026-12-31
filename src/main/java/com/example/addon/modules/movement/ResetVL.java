@@ -94,7 +94,7 @@ public class ResetVL extends Module {
         ticksActive++;
         obs.tick();
 
-        if (mc.player.isOnGround()) {
+        if (mc.player.onGround()) {
             if (hopWaitCounter > 0) { hopWaitCounter--; return; }
 
             double drift = driftSpeed.get();
@@ -110,13 +110,13 @@ public class ResetVL extends Module {
                 dx = drift > 0 ? dx * 4 : 0.3;
                 obs.markSent();
             }
-            mc.player.setVelocity(dx, vel, dz);
+            mc.player.setDeltaMovement(dx, vel, dz);
             if (violation) info("Interleaved violation hop #%d (watching if VL ever flags it).", done);
             hopWaitCounter = interHopWait.get();
             done++;
             if (done >= hops.get()) toggle();
-        } else if (mc.player.getVelocity().y > 0) {
-            mc.player.setVelocity(mc.player.getVelocity().x, -0.1, mc.player.getVelocity().z);
+        } else if (mc.player.getDeltaMovement().y > 0) {
+            mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, -0.1, mc.player.getDeltaMovement().z);
         }
     }
 

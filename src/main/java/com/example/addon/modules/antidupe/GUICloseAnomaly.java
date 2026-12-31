@@ -7,15 +7,15 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.phys.BlockHitResult;
 
 /**
  * AUDIT: GUI Close Anomaly (abnormal close paths → dangling server-side session)
@@ -29,7 +29,7 @@ import net.minecraft.util.hit.BlockHitResult;
  * <p>Modes:
  * <ul>
  *   <li>{@code SILENT_CLOSE} — press the module's own <b>close-key</b> to shut the GUI CLIENT-SIDE
- *       with NO {@link CloseHandledScreenC2SPacket}, leaving the server believing it's still open.
+ *       with NO {@link ServerboundContainerClosePacket}, leaving the server believing it's still open.
  *       This is the "packet close" a real modified client does. The key is a dedicated
  *       {@link KeybindSetting} because Meteor's module-toggle bind is swallowed while a screen is
  *       focused — this one is polled from the tick loop (raw key state), so it fires inside a GUI.</li>
@@ -85,7 +85,7 @@ public class GUICloseAnomaly extends Module {
 
     // MENU_RESURRECTION state
     private Screen savedScreen;
-    private ScreenHandler savedHandler;
+    private AbstractContainerMenu savedHandler;
     private int resurrectCountdown = -1;
 
     public GUICloseAnomaly() {
@@ -131,37 +131,37 @@ public class GUICloseAnomaly extends Module {
             return;
         }
 
-        var nh = mc.player.networkHandler;
-        var handler = mc.player.currentScreenHandler;
-        int syncId = handler.syncId;
+        var nh = mc.player.connection;
+        var handler = mc.player.containerMenu;
+        int syncId = handler.containerId;
 
         switch (mode.get()) {
             case DOUBLE_CLOSE -> {
-                nh.sendPacket(new CloseHandledScreenC2SPacket(syncId));
-                nh.sendPacket(new CloseHandledScreenC2SPacket(syncId));
+                nh.send(new ServerboundContainerClosePacket(syncId));
+                nh.send(new ServerboundContainerClosePacket(syncId));
                 packetsSent += 2;
                 info("Sent CloseHandledScreen twice for syncId %d — watch for double cleanup / double rollback.", syncId);
             }
             case WRONG_SYNCID -> {
                 int wrong = syncId + 50;
-                nh.sendPacket(new CloseHandledScreenC2SPacket(wrong));
+                nh.send(new ServerboundContainerClosePacket(wrong));
                 packetsSent++;
                 info("Sent close for unopened syncId %d while %d is open — did the real GUI's close handler fire?", wrong, syncId);
             }
             case DURING_TRANSACTION -> {
                 for (int i = 0; i < perTick.get(); i++) {
-                    nh.sendChatCommand(command.get().trim());
-                    nh.sendPacket(new CloseHandledScreenC2SPacket(syncId));
+                    nh.sendCommand(command.get().trim());
+                    nh.send(new ServerboundContainerClosePacket(syncId));
                     packetsSent += 2;
                 }
             }
             case CLOSE_REOPEN -> {
                 if (GuiState.containerOpen(mc)) {
-                    nh.sendPacket(new CloseHandledScreenC2SPacket(syncId));
+                    nh.send(new ServerboundContainerClosePacket(syncId));
                     packetsSent++;
                 }
-                if (mc.crosshairTarget instanceof BlockHitResult bhr) {
-                    nh.sendPacket(new PlayerInteractBlockC2SPacket(Hand.MAIN_HAND, bhr, 0));
+                if (mc.hitResult instanceof BlockHitResult bhr) {
+                    nh.send(new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND, bhr, 0));
                     packetsSent++;
                     info("Closed syncId %d and re-interacted the crosshair block in the same tick — check the new syncId advances and inherits no state.", syncId);
                 } else {
@@ -186,10 +186,10 @@ public class GUICloseAnomaly extends Module {
         if (done) return;
 
         if (!GuiState.containerOpen(mc)) { info("Open a real container GUI first (MENU_RESURRECTION)."); return; }
-        savedScreen = mc.currentScreen;
-        savedHandler = mc.player.currentScreenHandler;
-        int syncId = savedHandler.syncId;
-        mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(syncId));
+        savedScreen = mc.gui.screen();
+        savedHandler = mc.player.containerMenu;
+        int syncId = savedHandler.containerId;
+        mc.player.connection.send(new ServerboundContainerClosePacket(syncId));
         packetsSent++;
         info("Saved menu (syncId %d) and told the server it's CLOSED. Resurrecting in %d ticks...", syncId, resurrectDelay.get());
         resurrectCountdown = Math.max(1, resurrectDelay.get());
@@ -198,12 +198,12 @@ public class GUICloseAnomaly extends Module {
 
     private void resurrectAndClick() {
         if (savedScreen == null || savedHandler == null || mc.player == null) return;
-        int syncId = savedHandler.syncId;
-        mc.setScreen(savedScreen);                       // client re-shows the old screen
-        mc.player.currentScreenHandler = savedHandler;   // re-attach the stale menu (public field)
-        mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-            syncId, savedHandler.getRevision(), (short) (int) resurrectSlot.get(), (byte) 0, SlotActionType.PICKUP,
-            new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+        int syncId = savedHandler.containerId;
+        mc.gui.setScreen(savedScreen);                       // client re-shows the old screen
+        mc.player.containerMenu = savedHandler;   // re-attach the stale menu (public field)
+        mc.player.connection.send(new ServerboundContainerClickPacket(
+            syncId, savedHandler.getStateId(), (short) (int) resurrectSlot.get(), (byte) 0, ContainerInput.PICKUP,
+            new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
         packetsSent++;
         warning("Clicked slot %d on RESURRECTED syncId %d (server closed it). If the server processed it, a torn-down session is still live — dupe/desync surface.",
             resurrectSlot.get(), syncId);
@@ -212,9 +212,9 @@ public class GUICloseAnomaly extends Module {
 
     /** Close whatever screen is open, client-side only, sending no close packet. */
     private void silentClose() {
-        if (mc.currentScreen == null) { info("No GUI open to silent-close."); return; }
-        int syncId = mc.player.currentScreenHandler != null ? mc.player.currentScreenHandler.syncId : -1;
-        mc.setScreen(null); // client-side close; the C2S close packet is only sent by the ESC path, not this
+        if (mc.gui.screen() == null) { info("No GUI open to silent-close."); return; }
+        int syncId = mc.player.containerMenu != null ? mc.player.containerMenu.containerId : -1;
+        mc.gui.setScreen(null); // client-side close; the C2S close packet is only sent by the ESC path, not this
         info("Silent-closed GUI (syncId %d) with NO close packet — the server still believes it is open. Now act elsewhere and watch for dangling state.", syncId);
     }
 

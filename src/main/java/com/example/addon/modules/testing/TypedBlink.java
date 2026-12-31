@@ -8,12 +8,11 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -81,9 +80,9 @@ public class TypedBlink extends Module {
 
     private boolean matches(Packet<?> p) {
         return switch (hold.get()) {
-            case MOVEMENT -> p instanceof PlayerMoveC2SPacket;
-            case CONTAINER -> p instanceof ClickSlotC2SPacket;
-            case COMBAT -> p instanceof PlayerInteractEntityC2SPacket || p instanceof HandSwingC2SPacket;
+            case MOVEMENT -> p instanceof ServerboundMovePlayerPacket;
+            case CONTAINER -> p instanceof ServerboundContainerClickPacket;
+            case COMBAT -> p instanceof ServerboundInteractPacket || p instanceof ServerboundSwingPacket;
         };
     }
 
@@ -112,7 +111,7 @@ public class TypedBlink extends Module {
                 lastEvent.sendSilently(pkt);
                 packetsSent++;
             } else if (mc.player != null) {
-                mc.player.networkHandler.getConnection().send(pkt);
+                mc.player.connection.getConnection().send(pkt);
                 packetsSent++;
             }
         }

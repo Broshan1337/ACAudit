@@ -7,8 +7,8 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.AcknowledgeChunksC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundChunkBatchReceivedPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 /**
  * AUDIT: Chunk-Acknowledgement Spoof (chunk-send throttle bypass)
@@ -88,12 +88,12 @@ public class ChunkAckSpoof extends Module {
 
         float credit = (float) (double) desiredChunks.get();
         for (int i = 0; i < perTick.get(); i++) {
-            mc.player.networkHandler.sendPacket(new AcknowledgeChunksC2SPacket(credit));
+            mc.player.connection.send(new ServerboundChunkBatchReceivedPacket(credit));
             packetsSent++;
         }
         if (wander.get()) {
             drift += 16.0;
-            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(
+            mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(
                 mc.player.getX() + drift, mc.player.getY(), mc.player.getZ(), true, false));
             packetsSent++;
         }

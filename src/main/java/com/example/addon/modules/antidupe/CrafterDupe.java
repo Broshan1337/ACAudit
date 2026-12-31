@@ -9,11 +9,11 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.s2c.play.InventoryS2CPacket;
-import net.minecraft.network.packet.s2c.play.ScreenHandlerSlotUpdateS2CPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Crafter Slot-Toggle Race (1.21 Crafter block)
@@ -76,21 +76,21 @@ public class CrafterDupe extends Module {
         if (!GuiState.containerOpen(mc)) return;   // crafter GUI only (see GuiState)
         ticksActive++;
         obs.tick();
-        var handler = mc.player.currentScreenHandler;
-        int syncId = handler.syncId;
-        int rev = handler.getRevision();
+        var handler = mc.player.containerMenu;
+        int syncId = handler.containerId;
+        int rev = handler.getStateId();
         // Toggle grid slots 0–8
         for (int i = 0; i < togglesPerTick.get(); i++) {
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                syncId, rev, (short)(i % 9), (byte) 0, SlotActionType.PICKUP,
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+            mc.player.connection.send(new ServerboundContainerClickPacket(
+                syncId, rev, (short)(i % 9), (byte) 0, ContainerInput.PICKUP,
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
         // Grab from output slot 9 — races the craft step's output commit
         for (int i = 0; i < outputGrabsPerTick.get(); i++) {
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                syncId, rev, (short) 9, (byte) 0, SlotActionType.QUICK_MOVE,
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+            mc.player.connection.send(new ServerboundContainerClickPacket(
+                syncId, rev, (short) 9, (byte) 0, ContainerInput.QUICK_MOVE,
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
         obs.markFired();
@@ -108,10 +108,10 @@ public class CrafterDupe extends Module {
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
         obs.onReceive(event.packet);
-        if (event.packet instanceof ScreenHandlerSlotUpdateS2CPacket p)
-            info("Server updated slot %d → %s (syncId %d)", p.getSlot(), p.getStack().getName().getString(), p.getSyncId());
-        else if (event.packet instanceof InventoryS2CPacket p)
-            info("Server resynced inventory (syncId %d, %d slots)", p.syncId(), p.contents().size());
+        if (event.packet instanceof ClientboundContainerSetSlotPacket p)
+            info("Server updated slot %d → %s (syncId %d)", p.getSlot(), p.getItem().getHoverName().getString(), p.getContainerId());
+        else if (event.packet instanceof ClientboundContainerSetContentPacket p)
+            info("Server resynced inventory (syncId %d, %d slots)", p.containerId(), p.items().size());
     }
 
     @EventHandler

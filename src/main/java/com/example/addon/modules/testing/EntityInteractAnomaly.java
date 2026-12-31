@@ -5,13 +5,13 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.c2s.play.VehicleMoveC2SPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Entity-Interaction Anomaly (interaction identity / visibility / state trust)
@@ -29,7 +29,7 @@ import net.minecraft.util.math.Vec3d;
  *       (a throwaway entity with {@code setId}). If a hit LANDS, the server is resolving
  *       interactions against entities it never made visible to you — the packet-layer analogue
  *       of hitting a player through a wall / that you can't see. High-value vuln class.</li>
- *   <li>{@code VEHICLE_MOVE_NOT_RIDING} — send {@link VehicleMoveC2SPacket} while not in a
+ *   <li>{@code VEHICLE_MOVE_NOT_RIDING} — send {@link ServerboundMoveVehiclePacket} while not in a
  *       vehicle. The server should reject vehicle movement with no vehicle; some derive
  *       position from it unconditionally.</li>
  *   <li>{@code INTERACT_AT_DEATH} — spray interact on the crosshair target so an interaction
@@ -63,7 +63,7 @@ public class EntityInteractAnomaly extends Module {
         .defaultValue(false).build());
 
     private int cursor = 0, packetsSent = 0;
-    private ArmorStandEntity marker;
+    private ArmorStand marker;
 
     public EntityInteractAnomaly() {
         super(AddonTemplate.TESTING_CATEGORY, "entity-interact-anomaly",
@@ -76,7 +76,7 @@ public class EntityInteractAnomaly extends Module {
         packetsSent = 0;
         // A throwaway entity we never add to the world — its id is overwritten per attack so
         // we can address arbitrary raw ids through the id-taking interact factories.
-        marker = mc.world != null ? new ArmorStandEntity(mc.world, 0, 0, 0) : null;
+        marker = mc.level != null ? new ArmorStand(mc.level, 0, 0, 0) : null;
         info("Mode %s — watch: %s", mode.get(), watchHint());
     }
 
@@ -91,14 +91,14 @@ public class EntityInteractAnomaly extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
-        var nh = mc.player.networkHandler;
+        if (mc.player == null || mc.level == null) return;
+        var nh = mc.player.connection;
         switch (mode.get()) {
             case NEVER_SPAWNED_ID -> {
                 if (marker == null) return;
                 for (int i = 0; i < perTick.get(); i++) {
                     marker.setId(cursor++);
-                    nh.sendPacket(PlayerInteractEntityC2SPacket.attack(marker, sneak.get()));
+                    nh.send(new net.minecraft.network.protocol.game.ServerboundAttackPacket(marker.getId()));
                     packetsSent++;
                 }
             }
@@ -107,10 +107,10 @@ public class EntityInteractAnomaly extends Module {
                     warning("You ARE in a vehicle — dismount so this probe is meaningful. Skipping.");
                     return;
                 }
-                Vec3d p = mc.player.getEntityPos();
+                Vec3 p = mc.player.position();
                 for (int i = 0; i < perTick.get(); i++) {
-                    nh.sendPacket(new VehicleMoveC2SPacket(
-                        new Vec3d(p.x, p.y, p.z), mc.player.getYaw(), mc.player.getPitch(), true));
+                    nh.send(new ServerboundMoveVehiclePacket(
+                        new Vec3(p.x, p.y, p.z), mc.player.getYRot(), mc.player.getXRot(), true));
                     packetsSent++;
                 }
             }
@@ -119,14 +119,13 @@ public class EntityInteractAnomaly extends Module {
                 if (target == null) return;
                 for (int i = 0; i < perTick.get(); i++) {
                     if (mode.get() == Mode.MULTI_TYPE_SAME_TICK) {
-                        nh.sendPacket(PlayerInteractEntityC2SPacket.attack(target, sneak.get()));
-                        nh.sendPacket(PlayerInteractEntityC2SPacket.interact(target, sneak.get(), Hand.MAIN_HAND));
-                        nh.sendPacket(PlayerInteractEntityC2SPacket.interactAt(target, sneak.get(), Hand.MAIN_HAND,
-                            target.getEntityPos().subtract(mc.player.getEntityPos())));
+                        nh.send(new net.minecraft.network.protocol.game.ServerboundAttackPacket(target.getId()));
+                        nh.send(new ServerboundInteractPacket(target.getId(), InteractionHand.MAIN_HAND, net.minecraft.world.phys.Vec3.ZERO, sneak.get()));
+                        nh.send(new ServerboundInteractPacket(target.getId(), InteractionHand.MAIN_HAND, target.position().subtract(mc.player.position()), sneak.get()));
                         packetsSent += 3;
                     } else {
-                        nh.sendPacket(PlayerInteractEntityC2SPacket.interact(target, sneak.get(), Hand.MAIN_HAND));
-                        nh.sendPacket(PlayerInteractEntityC2SPacket.attack(target, sneak.get()));
+                        nh.send(new ServerboundInteractPacket(target.getId(), InteractionHand.MAIN_HAND, net.minecraft.world.phys.Vec3.ZERO, sneak.get()));
+                        nh.send(new net.minecraft.network.protocol.game.ServerboundAttackPacket(target.getId()));
                         packetsSent += 2;
                     }
                 }
@@ -135,7 +134,7 @@ public class EntityInteractAnomaly extends Module {
     }
 
     private Entity crosshairEntity() {
-        Entity e = (mc.crosshairTarget instanceof EntityHitResult ehr) ? ehr.getEntity() : null;
+        Entity e = (mc.hitResult instanceof EntityHitResult ehr) ? ehr.getEntity() : null;
         if (e == null) info("No entity under crosshair — aim at a target for this mode.");
         return e;
     }

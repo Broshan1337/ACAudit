@@ -7,8 +7,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -154,7 +153,7 @@ public class CommandRateLimitProbe extends Module {
             case BURST -> {
                 // Send the burst each tick of this phase
                 for (int i = 0; i < spamRate.get(); i++) {
-                    mc.player.networkHandler.sendChatCommand(variant.trim());
+                    mc.player.connection.sendCommand(variant.trim());
                     packetsSent++;
                 }
                 if (phaseTick >= burstTicks.get()) {
@@ -204,7 +203,7 @@ public class CommandRateLimitProbe extends Module {
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
         if (phase != Phase.LISTEN) return;
-        if (event.packet instanceof GameMessageS2CPacket msg) {
+        if (event.packet instanceof ClientboundSystemChatPacket msg) {
             String txt = msg.content().getString().toLowerCase();
             // Heuristic: server rate-limit messages usually contain words like
             // "slow down", "too fast", "rate", "wait", "limit", "cooldown", "denied"

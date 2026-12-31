@@ -6,8 +6,8 @@ import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 /**
  * AUDIT: Correction Timing Monitor (rubber-band latency)
@@ -55,7 +55,7 @@ public class CorrectionTimingMonitor extends Module {
 
     @EventHandler
     private void onSend(PacketEvent.Send event) {
-        if (!(event.packet instanceof PlayerMoveC2SPacket)) return;
+        if (!(event.packet instanceof ServerboundMovePlayerPacket)) return;
         long now = System.currentTimeMillis();
         sentAt[writeIdx % BUF] = now;
         writeIdx++;
@@ -64,7 +64,7 @@ public class CorrectionTimingMonitor extends Module {
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (!(event.packet instanceof PlayerPositionLookS2CPacket)) return;
+        if (!(event.packet instanceof ClientboundPlayerPositionPacket)) return;
         if (lastSentMs < 0) return;
         // Best estimate: correct against the most recently sent movement packet
         long rtt = System.currentTimeMillis() - lastSentMs;

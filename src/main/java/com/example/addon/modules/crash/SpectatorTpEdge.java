@@ -7,10 +7,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.packet.c2s.play.SpectatorTeleportC2SPacket;
-import net.minecraft.util.hit.EntityHitResult;
-
+import net.minecraft.network.protocol.game.ServerboundTeleportToEntityPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.EntityHitResult;
 import java.util.UUID;
 
 /**
@@ -83,10 +82,10 @@ public class SpectatorTpEdge extends Module {
         return switch (mode.get()) {
             case RANDOM_UUID -> UUID.randomUUID();
             case ZERO_UUID -> new UUID(0L, 0L);
-            case SELF -> mc.player.getUuid();
+            case SELF -> mc.player.getUUID();
             case LOOKED_AT -> {
-                Entity e = (mc.crosshairTarget instanceof EntityHitResult ehr) ? ehr.getEntity() : null;
-                yield e != null ? e.getUuid() : UUID.randomUUID();
+                Entity e = (mc.hitResult instanceof EntityHitResult ehr) ? ehr.getEntity() : null;
+                yield e != null ? e.getUUID() : UUID.randomUUID();
             }
         };
     }
@@ -99,7 +98,7 @@ public class SpectatorTpEdge extends Module {
         if (!cadence.shouldFire()) return;
 
         for (int i = 0; i < perTick.get(); i++) {
-            mc.player.networkHandler.sendPacket(new SpectatorTeleportC2SPacket(target()));
+            mc.player.connection.send(new ServerboundTeleportToEntityPacket(target()));
             packetsSent++;
         }
         gr.markFired();

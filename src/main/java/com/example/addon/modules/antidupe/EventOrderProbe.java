@@ -10,13 +10,13 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Event Order Probe (Bukkit event coverage & ordering)
@@ -102,35 +102,35 @@ public class EventOrderProbe extends Module {
         else { boolean p = key.get().isPressed(); fire = p && !wasPressed; wasPressed = p; }
         if (!fire) return;
 
-        var h = mc.player.currentScreenHandler;
-        int sid = h.syncId, rev = h.getRevision();
+        var h = mc.player.containerMenu;
+        int sid = h.containerId, rev = h.getStateId();
 
         switch (mode.get()) {
             case DROP_VARIANTS -> {
                 // 1) PlayerDropItemEvent path
-                mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                    PlayerActionC2SPacket.Action.DROP_ITEM, BlockPos.ORIGIN, Direction.DOWN));
+                mc.player.connection.send(new ServerboundPlayerActionPacket(
+                    ServerboundPlayerActionPacket.Action.DROP_ITEM, BlockPos.ZERO, Direction.DOWN));
                 // 2) InventoryClickEvent, outside ("-999") click path
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                    sid, rev, (short) -999, (byte) 0, SlotActionType.PICKUP,
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                mc.player.connection.send(new ServerboundContainerClickPacket(
+                    sid, rev, (short) -999, (byte) 0, ContainerInput.PICKUP,
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
                 // 3) InventoryClickEvent, THROW action on the held slot
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                    sid, rev, (short) mc.player.getInventory().getSelectedSlot(), (byte) 0, SlotActionType.THROW,
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                mc.player.connection.send(new ServerboundContainerClickPacket(
+                    sid, rev, (short) mc.player.getInventory().getSelectedSlot(), (byte) 0, ContainerInput.THROW,
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
                 packetsSent += 3;
                 info("Dropped one item via 3 distinct events (PlayerDropItem / outside-click / THROW).");
             }
             case CLOSE_BEFORE_OPEN -> {
-                mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(sid + 50));
+                mc.player.connection.send(new ServerboundContainerClosePacket(sid + 50));
                 packetsSent++;
                 info("Sent CloseHandledScreen for unopened syncId %d (InventoryClose with no Open).", sid + 50);
             }
             case CLICK_AFTER_CLOSE -> {
-                mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(sid));
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                    sid, rev, (short) 0, (byte) 0, SlotActionType.PICKUP,
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                mc.player.connection.send(new ServerboundContainerClosePacket(sid));
+                mc.player.connection.send(new ServerboundContainerClickPacket(
+                    sid, rev, (short) 0, (byte) 0, ContainerInput.PICKUP,
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
                 packetsSent += 2;
                 info("Closed syncId %d then clicked in it the same tick.", sid);
             }

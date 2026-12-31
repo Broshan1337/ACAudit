@@ -8,9 +8,9 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.BrandCustomPayload;
-import net.minecraft.network.packet.s2c.common.CustomPayloadS2CPacket;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.common.custom.BrandPayload;
 
 /**
  * AUDIT: Platform Probe (server-stack context)
@@ -69,14 +69,14 @@ public class PlatformProbe extends Module {
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (event.packet instanceof CustomPayloadS2CPacket p && p.payload() instanceof BrandCustomPayload b) {
+        if (event.packet instanceof ClientboundCustomPayloadPacket p && p.payload() instanceof BrandPayload b) {
             brand = b.brand();
             platform = classify(brand);
             if (announce.get()) {
                 info("Server brand: \"%s\"", brand);
                 info("Platform: %s", platform);
             }
-        } else if (event.packet instanceof DisconnectS2CPacket d) {
+        } else if (event.packet instanceof ClientboundDisconnectPacket d) {
             String r = d.reason().getString().toLowerCase();
             if (r.contains("packet") || r.contains("spam") || r.contains("too many") || r.contains("limit"))
                 warning("Disconnect looks like a packet-limiter/anti-spam kick: \"%s\"", d.reason().getString());

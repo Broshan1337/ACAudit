@@ -9,9 +9,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Shift-Click Race (QUICK_MOVE burst across slot range)
@@ -90,7 +90,7 @@ public class ShiftClickRace extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.player.currentScreenHandler == null) return;
+        if (mc.player == null || mc.player.containerMenu == null) return;
         ticksActive++;
         obs.tick();
 
@@ -99,16 +99,16 @@ public class ShiftClickRace extends Module {
         else { boolean p = key.get().isPressed(); fire = p && !wasPressed; wasPressed = p; }
         if (!fire) return;
 
-        var handler = mc.player.currentScreenHandler;
-        int syncId = handler.syncId;
-        int rev = staleRevision.get() ? 0 : handler.getRevision();
+        var handler = mc.player.containerMenu;
+        int syncId = handler.containerId;
+        int rev = staleRevision.get() ? 0 : handler.getStateId();
         int end = Math.min(endSlot.get(), handler.slots.size() - 1);
 
         for (int slot = startSlot.get(); slot <= end; slot++) {
             for (int b = 0; b < burstPerSlot.get(); b++) {
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                    syncId, rev, (short) slot, (byte) 0, SlotActionType.QUICK_MOVE,
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                mc.player.connection.send(new ServerboundContainerClickPacket(
+                    syncId, rev, (short) slot, (byte) 0, ContainerInput.QUICK_MOVE,
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
             }
         }

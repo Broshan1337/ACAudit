@@ -11,9 +11,9 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.util.Hand;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.world.InteractionHand;
 
 /**
  * AUDIT: Packet Spammer (raw inbound packet rate limiter test)
@@ -99,9 +99,9 @@ public class PacketSpammer extends Module {
         if (rampMode.get()) currentRate += rampStep.get();
         rate = gr.scale(rate);   // apply CrashSafety PROBE ramp + intensity cap
         for (int i = 0; i < rate; i++) {
-            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.OnGroundOnly(Math.random() >= 0.5, false));
+            mc.player.connection.send(new ServerboundMovePlayerPacket.StatusOnly(Math.random() >= 0.5, false));
             packetsSent++;
-            mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
+            mc.player.connection.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
             packetsSent++;
         }
         gr.markFired();

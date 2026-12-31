@@ -9,14 +9,14 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 /**
  * AUDIT: Chest-Shop / Sign-Shop Concurrency Race
@@ -84,22 +84,22 @@ public class ChestShopRace extends Module {
         obs.tick();
 
         // Spam block-use on the shop block in crosshair
-        if (mc.crosshairTarget instanceof BlockHitResult hit && hit.getType() != HitResult.Type.MISS) {
+        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() != HitResult.Type.MISS) {
             for (int i = 0; i < interactionsPerTick.get(); i++) {
-                mc.player.networkHandler.sendPacket(new PlayerInteractBlockC2SPacket(Hand.MAIN_HAND, hit, seq++));
+                mc.player.connection.send(new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND, hit, seq++));
             packetsSent++;
             }
         }
 
         // Simultaneously spam container clicks if a GUI is open
-        var handler = mc.player.currentScreenHandler;
-        if (handler != null && handler != mc.player.playerScreenHandler) {
-            int syncId = handler.syncId;
-            int rev = handler.getRevision();
+        var handler = mc.player.containerMenu;
+        if (handler != null && handler != mc.player.inventoryMenu) {
+            int syncId = handler.containerId;
+            int rev = handler.getStateId();
             for (int i = 0; i < clicksPerTick.get(); i++) {
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                    syncId, rev, (short) (int) shopSlot.get(), (byte) 0, SlotActionType.QUICK_MOVE,
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                mc.player.connection.send(new ServerboundContainerClickPacket(
+                    syncId, rev, (short) (int) shopSlot.get(), (byte) 0, ContainerInput.QUICK_MOVE,
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
             }
         }
@@ -118,7 +118,7 @@ public class ChestShopRace extends Module {
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
         obs.onReceive(event.packet);
-        if (!(event.packet instanceof GameMessageS2CPacket msg)) return;
+        if (!(event.packet instanceof ClientboundSystemChatPacket msg)) return;
         String text = msg.content().getString();
         if (!text.isBlank()) info("[Response] %s", text);
     }

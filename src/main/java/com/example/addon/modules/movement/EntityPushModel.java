@@ -7,8 +7,8 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Entity-Push Model (multi-entity push uncertainty probe)
@@ -75,13 +75,13 @@ public class EntityPushModel extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         ticksActive++;
         obs.tick();
 
         int crowd = 0;
         double r = pushRadius.get();
-        for (Entity e : mc.world.getEntities()) {
+        for (Entity e : mc.level.entitiesForRendering()) {
             if (e == mc.player || !e.isAlive()) continue;
             double dx = e.getX() - mc.player.getX();
             double dz = e.getZ() - mc.player.getZ();
@@ -90,16 +90,16 @@ public class EntityPushModel extends Module {
         maxCrowd = Math.max(maxCrowd, crowd);
         if (crowd < minEntities.get()) return;
 
-        float fwd = mc.player.forwardSpeed, side = mc.player.sidewaysSpeed;
+        float fwd = mc.player.zza, side = mc.player.xxa;
         double f, s;
         if (fwd == 0 && side == 0) { f = 1; s = 0; }
         else { double len = Math.sqrt(fwd * fwd + side * side); f = fwd / len; s = side / len; }
-        double yaw = Math.toRadians(mc.player.getYaw());
+        double yaw = Math.toRadians(mc.player.getYRot());
         double sin = Math.sin(yaw), cos = Math.cos(yaw);
-        Vec3d v = mc.player.getVelocity();
+        Vec3 v = mc.player.getDeltaMovement();
         double dx = (f * -sin + s * cos) * spendDelta.get();
         double dz = (f *  cos + s * sin) * spendDelta.get();
-        mc.player.setVelocity(v.x + dx, v.y, v.z + dz);
+        mc.player.setDeltaMovement(v.x + dx, v.y, v.z + dz);
         spends++;
         obs.markSent();
     }

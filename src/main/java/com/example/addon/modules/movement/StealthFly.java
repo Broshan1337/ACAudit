@@ -7,8 +7,8 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: StealthFly
@@ -127,7 +127,7 @@ public class StealthFly extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         ticksActive++;
         obs.tick();
 
@@ -141,18 +141,18 @@ public class StealthFly extends Module {
                 double jit = ascendJitter.get() > 0 ? (Math.random() * 2 - 1) * ascendJitter.get() : 0;
                 holdY += ascendPerTick.get() + jit;
                 targetY = holdY;
-                mc.player.setVelocity(mc.player.getVelocity().x, 0.0, mc.player.getVelocity().z);
+                mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 0.0, mc.player.getDeltaMovement().z);
             }
             case STATIC_HOVER -> {
                 targetY = holdY;
-                mc.player.setVelocity(new Vec3d(mc.player.getVelocity().x, 0.0, mc.player.getVelocity().z));
+                mc.player.setDeltaMovement(new Vec3(mc.player.getDeltaMovement().x, 0.0, mc.player.getDeltaMovement().z));
             }
             case GLIDE -> {
                 double jit = glideFallJitter.get() > 0 ? (Math.random() * 2 - 1) * glideFallJitter.get() : 0;
                 double fall = glideFall.get() + jit;
                 holdY -= fall;
                 targetY = holdY;
-                mc.player.setVelocity(mc.player.getVelocity().x, -fall, mc.player.getVelocity().z);
+                mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, -fall, mc.player.getDeltaMovement().z);
             }
             case JITTER -> {
                 if (jitterTicksRemaining <= 0) {
@@ -167,8 +167,8 @@ public class StealthFly extends Module {
             default -> { return; }
         }
 
-        mc.player.setPosition(x, targetY, z);
-        mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(
+        mc.player.setPos(x, targetY, z);
+        mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(
             x, targetY, z, spoofGround.get(), mc.player.horizontalCollision));
         packetsSent++;
         obs.markSent();

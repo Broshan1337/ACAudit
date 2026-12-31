@@ -7,10 +7,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.common.CookieResponseC2SPacket;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.cookie.ServerboundCookieResponsePacket;
+import net.minecraft.resources.Identifier;
 import java.util.Random;
 
 /**
@@ -39,10 +38,10 @@ public class CookieProbe extends Module {
     public enum Mode { FORGED_KEYS, OVERSIZED, EMPTY, RANDOM }
 
     private static final Identifier[] KEYS = {
-        Identifier.of("velocity", "secret"),
-        Identifier.of("bungeecord", "cookie"),
-        Identifier.of("acaudit", "probe"),
-        Identifier.of("minecraft", "session"),
+        Identifier.fromNamespaceAndPath("velocity", "secret"),
+        Identifier.fromNamespaceAndPath("bungeecord", "cookie"),
+        Identifier.fromNamespaceAndPath("acaudit", "probe"),
+        Identifier.fromNamespaceAndPath("minecraft", "session"),
     };
 
     private final SettingGroup sgGeneral = this.settings.getDefaultGroup();
@@ -92,10 +91,10 @@ public class CookieProbe extends Module {
         switch (mode.get()) {
             case OVERSIZED -> { key = KEYS[index % KEYS.length]; body = new byte[bodyBytes.get()]; rng.nextBytes(body); }
             case EMPTY -> { key = KEYS[index % KEYS.length]; body = new byte[0]; }
-            case RANDOM -> { key = Identifier.of("acaudit", "r" + rng.nextInt(100000)); body = new byte[rng.nextInt(64)]; rng.nextBytes(body); }
+            case RANDOM -> { key = Identifier.fromNamespaceAndPath("acaudit", "r" + rng.nextInt(100000)); body = new byte[rng.nextInt(64)]; rng.nextBytes(body); }
             default -> { key = KEYS[index % KEYS.length]; body = new byte[]{1, 2, 3, 4}; }
         }
-        mc.player.networkHandler.sendPacket(new CookieResponseC2SPacket(key, body));
+        mc.player.connection.send(new ServerboundCookieResponsePacket(key, body));
         sent++;
         info("Cookie -> %s (%d bytes)", key, body.length);
         index++;
@@ -103,7 +102,7 @@ public class CookieProbe extends Module {
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (event.packet instanceof DisconnectS2CPacket d)
+        if (event.packet instanceof ClientboundDisconnectPacket d)
             warning("Disconnected after cookie probe: \"%s\"", d.reason().getString());
     }
 

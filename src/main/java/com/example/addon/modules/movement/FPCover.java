@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: False-Positive Cover (known-FP exploitation probe)
@@ -78,7 +78,7 @@ public class FPCover extends Module {
     private boolean plausible() {
         if (mc.player == null) return false;
         return switch (scenario.get()) {
-            case ELYTRA_WALL, RIPTIDE_RAIN -> mc.player.isGliding() || !mc.player.isOnGround();
+            case ELYTRA_WALL, RIPTIDE_RAIN -> mc.player.isFallFlying() || !mc.player.onGround();
             case VEHICLE_DESYNC -> mc.player.getVehicle() != null;
             case NEAR_VOID -> mc.player.getY() < 5;
             case KNOCKBACK_LAG, PISTON_PUSH, ICE_EDGE -> true;
@@ -92,16 +92,16 @@ public class FPCover extends Module {
         obs.tick();
         if (onlyWhenPlausible.get() && !plausible()) return;
 
-        float fwd = mc.player.forwardSpeed, side = mc.player.sidewaysSpeed;
+        float fwd = mc.player.zza, side = mc.player.xxa;
         double f, s;
         if (fwd == 0 && side == 0) { f = 1; s = 0; }
         else { double len = Math.sqrt(fwd * fwd + side * side); f = fwd / len; s = side / len; }
-        double yaw = Math.toRadians(mc.player.getYaw());
+        double yaw = Math.toRadians(mc.player.getYRot());
         double sin = Math.sin(yaw), cos = Math.cos(yaw);
-        Vec3d v = mc.player.getVelocity();
+        Vec3 v = mc.player.getDeltaMovement();
         double dx = (f * -sin + s * cos) * coverDelta.get();
         double dz = (f *  cos + s * sin) * coverDelta.get();
-        mc.player.setVelocity(v.x + dx, v.y, v.z + dz);
+        mc.player.setDeltaMovement(v.x + dx, v.y, v.z + dz);
         spends++;
         obs.markSent();
     }

@@ -7,11 +7,10 @@ import meteordevelopment.meteorclient.gui.WindowScreen;
 import meteordevelopment.meteorclient.gui.widgets.containers.WHorizontalList;
 import meteordevelopment.meteorclient.gui.widgets.input.WTextBox;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.packet.c2s.common.CustomPayloadC2SPacket;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+import net.minecraft.resources.Identifier;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -52,7 +51,7 @@ public class PacketScriptScreen extends WindowScreen {
         WButton send = row.add(theme.button("Send")).widget();
         send.action = this::send;
         WButton back = row.add(theme.button("Back")).widget();
-        back.action = () -> MinecraftClient.getInstance().setScreen(new PacketInspectorScreen());
+        back.action = () -> Minecraft.getInstance().gui.setScreen(new PacketInspectorScreen());
 
         if (!status.isBlank()) add(theme.label(status));
     }
@@ -67,14 +66,14 @@ public class PacketScriptScreen extends WindowScreen {
     }
 
     private void send() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player == null || mc.getNetworkHandler() == null) { status = "Join a server first."; reload(); return; }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.getConnection() == null) { status = "Join a server first."; reload(); return; }
         byte[] body = tryBuild();
         if (body == null) { reload(); return; }
         try {
-            Identifier ch = Identifier.of(channelBox.get().trim());
+            Identifier ch = Identifier.parse(channelBox.get().trim());
             AddonTemplate.ensureChannelRegistered(ch);
-            mc.getNetworkHandler().sendPacket(new CustomPayloadC2SPacket(
+            mc.getConnection().send(new ServerboundCustomPayloadPacket(
                 new com.example.addon.modules.testing.PluginChannelPayload(ch, body)));
             status = "Sent " + body.length + "B on " + ch + ".";
         } catch (Throwable t) {
@@ -84,7 +83,7 @@ public class PacketScriptScreen extends WindowScreen {
     }
 
     private static byte[] build(String script) {
-        PacketByteBuf buf = new PacketByteBuf(Unpooled.buffer());
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         for (String raw : script.split("[;\n]")) {
             String line = raw.trim();
             if (line.isEmpty() || line.startsWith("#")) continue;
@@ -101,7 +100,7 @@ public class PacketScriptScreen extends WindowScreen {
                 case "writefloat" -> buf.writeFloat(Float.parseFloat(arg));
                 case "writedouble" -> buf.writeDouble(Double.parseDouble(arg));
                 case "writeboolean" -> buf.writeBoolean(Boolean.parseBoolean(arg));
-                case "writestring" -> buf.writeString(arg);
+                case "writestring" -> buf.writeUtf(arg);
                 case "writestringbytes" -> buf.writeBytes(arg.getBytes(StandardCharsets.UTF_8));
                 case "writebytes" -> buf.writeBytes(hex(arg));
                 default -> throw new IllegalArgumentException("unknown op '" + op + "'");

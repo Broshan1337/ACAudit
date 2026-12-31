@@ -10,9 +10,9 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.EntityHitResult;
 
 /**
  * AUDIT: Fast-Attack (hit-rate / attack-cooldown test)
@@ -75,16 +75,16 @@ public class FastAttack extends Module {
     private void onTick(TickEvent.Pre event) {
         ticksActive++;
         gr.tick();
-        if (mc.player == null || mc.interactionManager == null) return;
-        if (!(mc.crosshairTarget instanceof EntityHitResult ehr)) return;
+        if (mc.player == null || mc.gameMode == null) return;
+        if (!(mc.hitResult instanceof EntityHitResult ehr)) return;
         Entity target = ehr.getEntity();
         if (target == null) return;
         if (!cadence.shouldFire()) return;
 
         for (int i = 0; i < hitsPerTick.get(); i++) {
-            mc.interactionManager.attackEntity(mc.player, target);
+            mc.gameMode.attack(mc.player, target);
             packetsSent++;
-            if (swing.get()) mc.player.swingHand(Hand.MAIN_HAND);
+            if (swing.get()) mc.player.swing(InteractionHand.MAIN_HAND);
         }
         gr.markFired();
         TestCadence.sendLegit(mc.player, cadence.legitRatio());

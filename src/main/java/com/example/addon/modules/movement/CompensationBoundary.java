@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Compensation Boundary (latency-compensation window probe)
@@ -94,16 +94,16 @@ public class CompensationBoundary extends Module {
         anchor.tick();
 
         // Hold the fixed illegal delta in the input/look direction.
-        float fwd = mc.player.forwardSpeed, side = mc.player.sidewaysSpeed;
+        float fwd = mc.player.zza, side = mc.player.xxa;
         double f, s;
         if (fwd == 0 && side == 0) { f = 1; s = 0; }
         else { double len = Math.sqrt(fwd * fwd + side * side); f = fwd / len; s = side / len; }
-        double yaw = Math.toRadians(mc.player.getYaw());
+        double yaw = Math.toRadians(mc.player.getYRot());
         double sin = Math.sin(yaw), cos = Math.cos(yaw);
-        Vec3d v = mc.player.getVelocity();
+        Vec3 v = mc.player.getDeltaMovement();
         double base = 0.2806; // vanilla sprint
         double mag = base + probeDelta.get();
-        mc.player.setVelocity((f * -sin + s * cos) * mag, v.y, (f * cos + s * sin) * mag);
+        mc.player.setDeltaMovement((f * -sin + s * cos) * mag, v.y, (f * cos + s * sin) * mag);
         obs.markSent();
 
         if (found) return;

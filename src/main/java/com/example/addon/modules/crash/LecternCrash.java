@@ -9,10 +9,10 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.screen.ingame.LecternScreen;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.client.gui.screens.inventory.LecternScreen;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Lectern Crash (QUICK_MOVE on empty virtual slot)
@@ -56,11 +56,11 @@ public class LecternCrash extends Module {
     @EventHandler
     private void onOpenScreen(OpenScreenEvent event) {
         if (!(event.screen instanceof LecternScreen)) return;
-        if (mc.player == null || mc.player.currentScreenHandler == null) return;
-        mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-            mc.player.currentScreenHandler.syncId, mc.player.currentScreenHandler.getRevision(),
-            (short) 0, (byte) 0, SlotActionType.QUICK_MOVE,
-            new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+        if (mc.player == null || mc.player.containerMenu == null) return;
+        mc.player.connection.send(new ServerboundContainerClickPacket(
+            mc.player.containerMenu.containerId, mc.player.containerMenu.getStateId(),
+            (short) 0, (byte) 0, ContainerInput.QUICK_MOVE,
+            new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
         gr.markFired();
         fired = true;
         waitTicks = 40;

@@ -9,12 +9,12 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-import net.minecraft.world.World;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.level.Level;
 
 /**
  * AUDIT: Cross-Dimension / Portal Handoff Race
@@ -74,7 +74,7 @@ public class PortalDupe extends Module {
     private int ticksActive = 0, packetsSent = 0;
 
     private int timer = 0;
-    private RegistryKey<World> lastDim = null;
+    private ResourceKey<Level> lastDim = null;
 
     public PortalDupe() {
         super(AddonTemplate.DUPE_CATEGORY, "portal-dupe",
@@ -89,14 +89,14 @@ public class PortalDupe extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         ticksActive++;
         obs.tick();
 
-        RegistryKey<World> dim = mc.world.getRegistryKey();
+        ResourceKey<Level> dim = mc.level.dimension();
         if (lastDim != null && dim != lastDim) {
             warning("Dimension change: %s -> %s (action was in flight).",
-                lastDim.getValue(), dim.getValue());
+                lastDim.identifier(), dim.identifier());
         }
         lastDim = dim;
 
@@ -104,12 +104,12 @@ public class PortalDupe extends Module {
         timer = intervalTicks.get();
 
         if (actionType.get() == ActionType.COMMAND) {
-            mc.player.networkHandler.sendChatCommand(command.get());
-        } else if (mc.player.currentScreenHandler != null) {
-            var handler = mc.player.currentScreenHandler;
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                handler.syncId, handler.getRevision(), (short) (int) slot.get(), (byte) 1,
-                SlotActionType.THROW, new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+            mc.player.connection.sendCommand(command.get());
+        } else if (mc.player.containerMenu != null) {
+            var handler = mc.player.containerMenu;
+            mc.player.connection.send(new ServerboundContainerClickPacket(
+                handler.containerId, handler.getStateId(), (short) (int) slot.get(), (byte) 1,
+                ContainerInput.THROW, new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
         obs.markFired();
@@ -128,7 +128,7 @@ public class PortalDupe extends Module {
     private void onReceivePacket(PacketEvent.Receive event) {
         obs.onReceive(event.packet);
         if (actionType.get() != ActionType.COMMAND) return;
-        if (!(event.packet instanceof GameMessageS2CPacket msg)) return;
+        if (!(event.packet instanceof ClientboundSystemChatPacket msg)) return;
         String text = msg.content().getString();
         if (!text.isBlank()) info("[Response to '/%s'] %s", command.get(), text);
     }

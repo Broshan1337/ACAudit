@@ -7,13 +7,13 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Sequence Crash (invalid sequence number −1 in interaction packets)
@@ -83,15 +83,15 @@ public class SequenceCrash extends Module {
         switch (mode.get()) {
             case Item -> {
                 for (int i = 0; i < amount.get(); i++) {
-                    mc.player.networkHandler.sendPacket(new PlayerInteractItemC2SPacket(Hand.MAIN_HAND, -1, 0f, 0f));
+                    mc.player.connection.send(new ServerboundUseItemPacket(InteractionHand.MAIN_HAND, -1, 0f, 0f));
                     packetsSent++;
                 }
             }
             case Block -> {
-                Vec3d pos = new Vec3d(mc.player.getX(), mc.player.getY(), mc.player.getZ());
-                BlockHitResult bhr = new BlockHitResult(pos, Direction.DOWN, BlockPos.ofFloored(pos), false);
+                Vec3 pos = new Vec3(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+                BlockHitResult bhr = new BlockHitResult(pos, Direction.DOWN, BlockPos.containing(pos), false);
                 for (int i = 0; i < amount.get(); i++) {
-                    mc.player.networkHandler.sendPacket(new PlayerInteractBlockC2SPacket(Hand.MAIN_HAND, bhr, -1));
+                    mc.player.connection.send(new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND, bhr, -1));
                     packetsSent++;
                 }
             }

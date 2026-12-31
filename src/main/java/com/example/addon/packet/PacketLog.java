@@ -1,11 +1,10 @@
 package com.example.addon.packet;
 
-import net.minecraft.network.packet.Packet;
-
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import net.minecraft.network.protocol.Packet;
 
 /**
  * Shared ring buffer for the Packet Inspector.

@@ -9,11 +9,11 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ButtonClickC2SPacket;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.SelectMerchantTradeC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Station Result-Slot Race (axis 1 timing + axis 7 new stations)
@@ -102,8 +102,8 @@ public class StationResultRace extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.player.currentScreenHandler == null
-            || mc.player.currentScreenHandler == mc.player.playerScreenHandler) return;
+        if (mc.player == null || mc.player.containerMenu == null
+            || mc.player.containerMenu == mc.player.inventoryMenu) return;
         ticksActive++;
         obs.tick();
 
@@ -111,22 +111,22 @@ public class StationResultRace extends Module {
         if (!window.armed()) window.arm();
         if (!window.shouldFire()) return;
 
-        var handler = mc.player.currentScreenHandler;
-        int syncId = handler.syncId;
-        int rev = handler.getRevision();
+        var handler = mc.player.containerMenu;
+        int syncId = handler.containerId;
+        int rev = handler.getStateId();
 
         // Selection packet first (race selection -> grab in the same tick).
         if (needsSelection(station.get())) {
             if (station.get() == Station.VILLAGER)
-                mc.player.networkHandler.sendPacket(new SelectMerchantTradeC2SPacket(selection.get()));
+                mc.player.connection.send(new ServerboundSelectTradePacket(selection.get()));
             else
-                mc.player.networkHandler.sendPacket(new ButtonClickC2SPacket(syncId, selection.get()));
+                mc.player.connection.send(new ServerboundContainerButtonClickPacket(syncId, selection.get()));
             packetsSent++;
         }
 
-        mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-            syncId, rev, (short) resultSlot(station.get()), (byte) 0, SlotActionType.QUICK_MOVE,
-            new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+        mc.player.connection.send(new ServerboundContainerClickPacket(
+            syncId, rev, (short) resultSlot(station.get()), (byte) 0, ContainerInput.QUICK_MOVE,
+            new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
         packetsSent++;
         obs.markFired();
         if (window.mode() == TickWindow.Mode.SWEEP)

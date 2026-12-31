@@ -8,7 +8,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 
 /**
  * AUDIT: Vault Value Probe (transfer conservation-of-money)
@@ -95,7 +95,7 @@ public class VaultValueProbe extends Module {
         lastValue = values[index % values.length];
         String cmd = command.get().replace("{p}", target.get()).replace("{n}", lastValue);
         info("[%d/%d] /%s", (index % values.length) + 1, values.length, cmd);
-        mc.player.networkHandler.sendChatCommand(cmd);
+        mc.player.connection.sendCommand(cmd);
         packetsSent++;
         obs.markFired();
 
@@ -119,7 +119,7 @@ public class VaultValueProbe extends Module {
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
         obs.onReceive(event.packet);
-        if (event.packet instanceof GameMessageS2CPacket msg) {
+        if (event.packet instanceof ClientboundSystemChatPacket msg) {
             String text = msg.content().getString();
             if (!text.isBlank()) info("[Response to '%s'] %s", lastValue, text);
         }

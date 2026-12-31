@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 
 /**
  * AUDIT: AC Check-Rate Monitor
@@ -52,9 +52,9 @@ public class CheckRateMonitor extends Module {
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (!(event.packet instanceof PlayerPositionLookS2CPacket)) return;
+        if (!(event.packet instanceof ClientboundPlayerPositionPacket)) return;
         totalSetbacks++;
-        if (mc.player != null && mc.player.getVelocity().horizontalLengthSquared() > 0.001) {
+        if (mc.player != null && mc.player.getDeltaMovement().horizontalDistanceSqr() > 0.001) {
             setbacksMoving++;
         } else {
             setbacksStill++;

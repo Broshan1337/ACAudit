@@ -117,7 +117,7 @@ public class SnbtDepth extends Module {
         if (!cadence.shouldFire()) return;
         String cmd = command.get().replace("{n}", buildNested());
         for (int i = 0; i < perTick.get(); i++) {
-            mc.player.networkHandler.sendChatCommand(cmd);
+            mc.player.connection.sendCommand(cmd);
             packetsSent++;
         }
         gr.markFired();

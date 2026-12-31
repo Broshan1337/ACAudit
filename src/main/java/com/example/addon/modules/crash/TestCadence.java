@@ -4,10 +4,10 @@ import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.util.Hand;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.world.InteractionHand;
 
 /**
  * Shared firing-cadence engine (review criterion 5).
@@ -98,13 +98,13 @@ public final class TestCadence {
     public int legitRatio() { return mode.get() == Mode.INTERLEAVED ? legitRatio.get() : 0; }
 
     /** Emit innocuous, well-formed traffic to bury the vector among normal packets. */
-    public static void sendLegit(ClientPlayerEntity player, int count) {
+    public static void sendLegit(LocalPlayer player, int count) {
         if (player == null) return;
         for (int i = 0; i < count; i++) {
             if ((i & 1) == 0)
-                player.networkHandler.sendPacket(new PlayerMoveC2SPacket.OnGroundOnly(player.isOnGround(), player.horizontalCollision));
+                player.connection.send(new ServerboundMovePlayerPacket.StatusOnly(player.onGround(), player.horizontalCollision));
             else
-                player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
+                player.connection.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
         }
     }
 }

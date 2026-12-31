@@ -7,9 +7,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Offset Boundary (prediction-tolerance mapper — instrument)
@@ -63,19 +63,19 @@ public class OffsetBoundary extends Module {
         ticksActive++;
         obs.tick();
 
-        float fwd = mc.player.forwardSpeed, side = mc.player.sidewaysSpeed;
+        float fwd = mc.player.zza, side = mc.player.xxa;
         if (fwd == 0 && side == 0) return; // only probe while the player is actually moving
 
         double len = Math.sqrt(fwd * fwd + side * side);
         double f = fwd / len, s = side / len;
-        double yaw = Math.toRadians(mc.player.getYaw());
+        double yaw = Math.toRadians(mc.player.getYRot());
         double sin = Math.sin(yaw), cos = Math.cos(yaw);
         double target = seeker.value();
         double dx = (f * -sin + s * cos) * target;
         double dz = (f *  cos + s * sin) * target;
 
-        Vec3d v = mc.player.getVelocity();
-        mc.player.setVelocity(dx, v.y, dz);
+        Vec3 v = mc.player.getDeltaMovement();
+        mc.player.setDeltaMovement(dx, v.y, dz);
         obs.markSent();
 
         boolean wasFound = seeker.found();
@@ -85,12 +85,12 @@ public class OffsetBoundary extends Module {
 
     private String currentState() {
         if (mc.player == null) return "unknown";
-        if (mc.player.isTouchingWater()) return "in-water";
-        BlockPos below = mc.player.getBlockPos().down();
-        var st = mc.world != null ? mc.world.getBlockState(below) : null;
-        boolean onIce = st != null && (st.isOf(Blocks.ICE) || st.isOf(Blocks.PACKED_ICE) || st.isOf(Blocks.BLUE_ICE) || st.isOf(Blocks.FROSTED_ICE));
+        if (mc.player.isInWater()) return "in-water";
+        BlockPos below = mc.player.blockPosition().below();
+        var st = mc.level != null ? mc.level.getBlockState(below) : null;
+        boolean onIce = st != null && (st.is(Blocks.ICE) || st.is(Blocks.PACKED_ICE) || st.is(Blocks.BLUE_ICE) || st.is(Blocks.FROSTED_ICE));
         if (onIce) return "on-ice";
-        if (!mc.player.isOnGround()) return "in-air";
+        if (!mc.player.onGround()) return "in-air";
         if (mc.player.isSprinting()) return "sprinting-ground";
         return "walking-ground";
     }

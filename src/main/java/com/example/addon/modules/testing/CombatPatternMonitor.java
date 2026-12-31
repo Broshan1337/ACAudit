@@ -7,8 +7,8 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 
 /**
  * AUDIT: Combat Pattern Monitor
@@ -55,9 +55,9 @@ public class CombatPatternMonitor extends Module {
 
     @EventHandler
     private void onSend(PacketEvent.Send event) {
-        if (event.packet instanceof PlayerInteractEntityC2SPacket) {
+        if (event.packet instanceof ServerboundInteractPacket) {
             attacks++; attacksThisTick++;
-        } else if (event.packet instanceof HandSwingC2SPacket) {
+        } else if (event.packet instanceof ServerboundSwingPacket) {
             swings++; swingsThisTick++;
         }
     }

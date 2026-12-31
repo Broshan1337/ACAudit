@@ -9,19 +9,18 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import meteordevelopment.meteorclient.events.game.GameLeftEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
-import meteordevelopment.meteorclient.mixin.HandledScreenAccessor;
+import meteordevelopment.meteorclient.mixin.AbstractContainerScreenAccessor;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.InventoryS2CPacket;
-import net.minecraft.network.packet.s2c.play.ScreenHandlerSlotUpdateS2CPacket;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -139,19 +138,19 @@ public class GuiActionRotator extends Module {
     }
 
     /** One (action, button, slotOverride) the module can fire. slotOverride = Integer.MIN_VALUE means "use target slot". */
-    private record Act(String name, SlotActionType action, int button, int slotOverride) {}
+    private record Act(String name, ContainerInput action, int button, int slotOverride) {}
 
     private List<Act> enabledActs(int targetSlot) {
         List<Act> acts = new ArrayList<>();
-        if (aLeft.get())       acts.add(new Act("left",        SlotActionType.PICKUP,     0, Integer.MIN_VALUE));
-        if (aRight.get())      acts.add(new Act("right",       SlotActionType.PICKUP,     1, Integer.MIN_VALUE));
-        if (aShiftLeft.get())  acts.add(new Act("shift-left",  SlotActionType.QUICK_MOVE, 0, Integer.MIN_VALUE));
-        if (aShiftRight.get()) acts.add(new Act("shift-right", SlotActionType.QUICK_MOVE, 1, Integer.MIN_VALUE));
-        if (aSwap.get())       acts.add(new Act("swap",        SlotActionType.SWAP, swapButton.get(), Integer.MIN_VALUE));
-        if (aClone.get())      acts.add(new Act("clone",       SlotActionType.CLONE,      2, Integer.MIN_VALUE));
-        if (aDouble.get())     acts.add(new Act("double",      SlotActionType.PICKUP_ALL, 0, Integer.MIN_VALUE));
-        if (aThrow.get())      acts.add(new Act("throw",       SlotActionType.THROW,      0, Integer.MIN_VALUE));
-        if (aOutside.get())    acts.add(new Act("outside",     SlotActionType.PICKUP,     0, -999));
+        if (aLeft.get())       acts.add(new Act("left",        ContainerInput.PICKUP,     0, Integer.MIN_VALUE));
+        if (aRight.get())      acts.add(new Act("right",       ContainerInput.PICKUP,     1, Integer.MIN_VALUE));
+        if (aShiftLeft.get())  acts.add(new Act("shift-left",  ContainerInput.QUICK_MOVE, 0, Integer.MIN_VALUE));
+        if (aShiftRight.get()) acts.add(new Act("shift-right", ContainerInput.QUICK_MOVE, 1, Integer.MIN_VALUE));
+        if (aSwap.get())       acts.add(new Act("swap",        ContainerInput.SWAP, swapButton.get(), Integer.MIN_VALUE));
+        if (aClone.get())      acts.add(new Act("clone",       ContainerInput.CLONE,      2, Integer.MIN_VALUE));
+        if (aDouble.get())     acts.add(new Act("double",      ContainerInput.PICKUP_ALL, 0, Integer.MIN_VALUE));
+        if (aThrow.get())      acts.add(new Act("throw",       ContainerInput.THROW,      0, Integer.MIN_VALUE));
+        if (aOutside.get())    acts.add(new Act("outside",     ContainerInput.PICKUP,     0, -999));
         return acts;
     }
 
@@ -162,13 +161,13 @@ public class GuiActionRotator extends Module {
         obs.tick();
         timer.tickTimeout(1000);
 
-        var handler = mc.player.currentScreenHandler;
+        var handler = mc.player.containerMenu;
         int targetSlot;
         if (target.get() == Target.HOVERED) {
-            if (!(mc.currentScreen instanceof HandledScreen<?> screen)) return;
-            Slot focused = ((HandledScreenAccessor) screen).meteor$getFocusedSlot();
+            if (!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) return;
+            Slot focused = ((AbstractContainerScreenAccessor) screen).meteor$getHoveredSlot();
             if (focused == null) return;
-            targetSlot = focused.id;
+            targetSlot = focused.index;
         } else {
             targetSlot = fixedSlot.get();
         }
@@ -181,8 +180,8 @@ public class GuiActionRotator extends Module {
         List<Act> acts = enabledActs(targetSlot);
         if (acts.isEmpty()) return;
 
-        int syncId = handler.syncId;
-        int rev = handler.getRevision();
+        int syncId = handler.containerId;
+        int rev = handler.getStateId();
         int per = effectiveClicks();
 
         if (fireMode.get() == FireMode.ALL_IN_TICK) {
@@ -200,9 +199,9 @@ public class GuiActionRotator extends Module {
     private void fire(Act a, int targetSlot, int syncId, int rev, int per) {
         int slot = a.slotOverride() == Integer.MIN_VALUE ? targetSlot : a.slotOverride();
         for (int i = 0; i < per; i++) {
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
+            mc.player.connection.send(new ServerboundContainerClickPacket(
                 syncId, rev, (short) slot, (byte) a.button(), a.action(),
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
     }
@@ -237,9 +236,9 @@ public class GuiActionRotator extends Module {
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
         obs.survey(event.packet, l -> info("%s", l));
-        if (event.packet instanceof ScreenHandlerSlotUpdateS2CPacket
-            || event.packet instanceof InventoryS2CPacket
-            || event.packet instanceof GameMessageS2CPacket) {
+        if (event.packet instanceof ClientboundContainerSetSlotPacket
+            || event.packet instanceof ClientboundContainerSetContentPacket
+            || event.packet instanceof ClientboundSystemChatPacket) {
             timer.markResponse();
         }
     }

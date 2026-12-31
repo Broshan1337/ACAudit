@@ -9,11 +9,11 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Auction House Click Race
@@ -35,14 +35,14 @@ import net.minecraft.screen.sync.ItemStackHash;
  */
 public class AuctionRace extends Module {
     public enum Click {
-        LEFT(SlotActionType.PICKUP, (byte) 0),
-        RIGHT(SlotActionType.PICKUP, (byte) 1),
-        SHIFT_LEFT(SlotActionType.QUICK_MOVE, (byte) 0),
-        SHIFT_RIGHT(SlotActionType.QUICK_MOVE, (byte) 1);
+        LEFT(ContainerInput.PICKUP, (byte) 0),
+        RIGHT(ContainerInput.PICKUP, (byte) 1),
+        SHIFT_LEFT(ContainerInput.QUICK_MOVE, (byte) 0),
+        SHIFT_RIGHT(ContainerInput.QUICK_MOVE, (byte) 1);
 
-        final SlotActionType action;
+        final ContainerInput action;
         final byte button;
-        Click(SlotActionType action, byte button) { this.action = action; this.button = button; }
+        Click(ContainerInput action, byte button) { this.action = action; this.button = button; }
     }
 
     private final SettingGroup sgGeneral = this.settings.getDefaultGroup();
@@ -110,23 +110,23 @@ public class AuctionRace extends Module {
         if (mc.player == null) return;
         ticksActive++;
         obs.tick();
-        ScreenHandler handler = mc.player.currentScreenHandler;
-        if (handler == null || handler == mc.player.playerScreenHandler) {
+        AbstractContainerMenu handler = mc.player.containerMenu;
+        if (handler == null || handler == mc.player.inventoryMenu) {
             warning("No plugin GUI open - open the /ah menu first.");
             return;
         }
         if (timer > 0) { timer--; return; }
 
-        int rev = staleRevision.get() ? 0 : handler.getRevision();
+        int rev = staleRevision.get() ? 0 : handler.getStateId();
         for (int i = 0; i < clicksPerTick.get(); i++) {
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                handler.syncId,
+            mc.player.connection.send(new ServerboundContainerClickPacket(
+                handler.containerId,
                 rev,
                 (short) (int) slot.get(),
                 click.get().button,
                 click.get().action,
                 new Int2ObjectOpenHashMap<>(),
-                ItemStackHash.EMPTY
+                HashedStack.EMPTY
             ));
             packetsSent++;
         }
@@ -150,7 +150,7 @@ public class AuctionRace extends Module {
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
         obs.onReceive(event.packet);
-        if (!(event.packet instanceof GameMessageS2CPacket msg)) return;
+        if (!(event.packet instanceof ClientboundSystemChatPacket msg)) return;
         String text = msg.content().getString();
         if (!text.isBlank()) info("[Response] %s", text);
     }

@@ -75,7 +75,7 @@ public class NoSlow extends Module {
         obs.tick();
         // The exploit is live only while actually using an item and moving — open the window then.
         if (mc.player != null && mc.player.isUsingItem()
-            && (mc.player.forwardSpeed != 0 || mc.player.sidewaysSpeed != 0)) obs.markSent();
+            && (mc.player.zza != 0 || mc.player.xxa != 0)) obs.markSent();
     }
 
     @EventHandler

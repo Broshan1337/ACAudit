@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 /**
  * AUDIT: Position Crash (extreme and infinite coordinate flood)
@@ -95,18 +95,18 @@ public class PositionCrash extends Module {
         ticksActive++;
         for (int i = 0; i < amount.get(); i++) {
             double x = mc.player.getX(), y = mc.player.getY(), z = mc.player.getZ();
-            PlayerMoveC2SPacket.PositionAndOnGround pkt = switch (mode.get()) {
-                case LARGE        -> new PlayerMoveC2SPacket.PositionAndOnGround(x + 9412.0 * i, y + 9412.0 * i, z + 9412.0 * i, true, false);
-                case HUGE         -> new PlayerMoveC2SPacket.PositionAndOnGround(x + 500000.0 * i, y + 500000.0 * i, z + 500000.0 * i, true, false);
-                case INFINITY     -> new PlayerMoveC2SPacket.PositionAndOnGround(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, true, false);
-                case POS_INFINITY -> new PlayerMoveC2SPacket.PositionAndOnGround(Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, true, false);
-                case NAN          -> new PlayerMoveC2SPacket.PositionAndOnGround(Double.NaN, Double.NaN, Double.NaN, true, false);
-                case NAN_Y_ONLY   -> new PlayerMoveC2SPacket.PositionAndOnGround(x, Double.NaN, z, true, false);
-                case NEGATIVE_ZERO-> new PlayerMoveC2SPacket.PositionAndOnGround(-0.0, -0.0, -0.0, true, false);
-                case DENORMAL     -> new PlayerMoveC2SPacket.PositionAndOnGround(Double.MIN_VALUE, Double.MIN_VALUE, Double.MIN_VALUE, true, false);
-                case MAX_DOUBLE   -> new PlayerMoveC2SPacket.PositionAndOnGround(Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE, true, false);
+            ServerboundMovePlayerPacket.Pos pkt = switch (mode.get()) {
+                case LARGE        -> new ServerboundMovePlayerPacket.Pos(x + 9412.0 * i, y + 9412.0 * i, z + 9412.0 * i, true, false);
+                case HUGE         -> new ServerboundMovePlayerPacket.Pos(x + 500000.0 * i, y + 500000.0 * i, z + 500000.0 * i, true, false);
+                case INFINITY     -> new ServerboundMovePlayerPacket.Pos(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, true, false);
+                case POS_INFINITY -> new ServerboundMovePlayerPacket.Pos(Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, true, false);
+                case NAN          -> new ServerboundMovePlayerPacket.Pos(Double.NaN, Double.NaN, Double.NaN, true, false);
+                case NAN_Y_ONLY   -> new ServerboundMovePlayerPacket.Pos(x, Double.NaN, z, true, false);
+                case NEGATIVE_ZERO-> new ServerboundMovePlayerPacket.Pos(-0.0, -0.0, -0.0, true, false);
+                case DENORMAL     -> new ServerboundMovePlayerPacket.Pos(Double.MIN_VALUE, Double.MIN_VALUE, Double.MIN_VALUE, true, false);
+                case MAX_DOUBLE   -> new ServerboundMovePlayerPacket.Pos(Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE, true, false);
             };
-            mc.player.networkHandler.sendPacket(pkt);
+            mc.player.connection.send(pkt);
             packetsSent++;
         }
         gr.markFired();

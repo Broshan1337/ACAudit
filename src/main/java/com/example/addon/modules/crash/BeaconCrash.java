@@ -10,8 +10,7 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.UpdateBeaconC2SPacket;
-
+import net.minecraft.network.protocol.game.ServerboundSetBeaconPacket;
 import java.util.Optional;
 
 /**
@@ -84,7 +83,7 @@ public class BeaconCrash extends Module {
         if (rampMode.get()) currentRate += rampStep.get();
         rate = gr.scale(rate);   // apply CrashSafety PROBE ramp + intensity cap
         for (int i = 0; i < rate; i++) {
-            mc.player.networkHandler.sendPacket(new UpdateBeaconC2SPacket(Optional.empty(), Optional.empty()));
+            mc.player.connection.send(new ServerboundSetBeaconPacket(Optional.empty(), Optional.empty()));
             packetsSent++;
         }
         gr.markFired();

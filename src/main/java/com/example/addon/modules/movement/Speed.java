@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Speed (Strafe)
@@ -97,16 +97,16 @@ public class Speed extends Module {
         if (mc.player == null) return;
         ticksActive++;
         obs.tick();
-        if (onlyOnGround.get() && !mc.player.isOnGround()) return;
+        if (onlyOnGround.get() && !mc.player.onGround()) return;
 
-        float forward  = mc.player.forwardSpeed;
-        float sideways = mc.player.sidewaysSpeed;
+        float forward  = mc.player.zza;
+        float sideways = mc.player.xxa;
         if (forward == 0 && sideways == 0) { rampProgress = 0.0; return; }
 
         double len = Math.sqrt(forward * forward + sideways * sideways);
         double f = forward / len, s = sideways / len;
 
-        double yaw = Math.toRadians(mc.player.getYaw());
+        double yaw = Math.toRadians(mc.player.getYRot());
         double sin = Math.sin(yaw), cos = Math.cos(yaw);
 
         double target = speed.get();
@@ -139,8 +139,8 @@ public class Speed extends Module {
         double velX = (f * -sin + s * cos) * effective;
         double velZ = (f *  cos + s * sin) * effective;
 
-        Vec3d v = mc.player.getVelocity();
-        mc.player.setVelocity(velX, v.y, velZ);
+        Vec3 v = mc.player.getDeltaMovement();
+        mc.player.setDeltaMovement(velX, v.y, velZ);
         obs.markSent();
     }
 

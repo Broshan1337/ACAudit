@@ -7,18 +7,18 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.entity.CommandBlockBlockEntity;
-import net.minecraft.block.entity.JigsawBlockEntity;
-import net.minecraft.block.entity.StructureBlockBlockEntity;
-import net.minecraft.block.enums.StructureBlockMode;
-import net.minecraft.network.packet.c2s.play.UpdateCommandBlockC2SPacket;
-import net.minecraft.network.packet.c2s.play.UpdateJigsawC2SPacket;
-import net.minecraft.network.packet.c2s.play.UpdateStructureBlockC2SPacket;
-import net.minecraft.util.BlockMirror;
-import net.minecraft.util.BlockRotation;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3i;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
+import net.minecraft.network.protocol.game.ServerboundSetCommandBlockPacket;
+import net.minecraft.network.protocol.game.ServerboundSetJigsawBlockPacket;
+import net.minecraft.network.protocol.game.ServerboundSetStructureBlockPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.CommandBlockEntity;
+import net.minecraft.world.level.block.entity.JigsawBlockEntity;
+import net.minecraft.world.level.block.entity.StructureBlockEntity;
+import net.minecraft.world.level.block.state.properties.StructureMode;
 
 /**
  * AUDIT: Structure / Jigsaw / Command-Block String Flood
@@ -101,7 +101,7 @@ public class StructureStringFlood extends Module {
         ticksActive++;
         gr.tick();
         if (!cadence.shouldFire()) return;
-        BlockPos pos = mc.player.getBlockPos();
+        BlockPos pos = mc.player.blockPosition();
         String big = bigString();
 
         for (int i = 0; i < amount.get(); i++) {
@@ -117,24 +117,24 @@ public class StructureStringFlood extends Module {
     }
 
     private void sendStructure(BlockPos pos, String big) {
-        mc.player.networkHandler.sendPacket(new UpdateStructureBlockC2SPacket(
-            pos, StructureBlockBlockEntity.Action.UPDATE_DATA, StructureBlockMode.DATA,
-            big, BlockPos.ORIGIN, new Vec3i(1, 1, 1),
-            BlockMirror.NONE, BlockRotation.NONE, big,
+        mc.player.connection.send(new ServerboundSetStructureBlockPacket(
+            pos, StructureBlockEntity.UpdateType.UPDATE_DATA, StructureMode.DATA,
+            big, BlockPos.ZERO, new Vec3i(1, 1, 1),
+            Mirror.NONE, Rotation.NONE, big,
             true, false, false, true, 1.0f, 0L));
             packetsSent++;
     }
 
     private void sendJigsaw(BlockPos pos, String big) {
-        Identifier id = Identifier.of("minecraft", "empty");
-        mc.player.networkHandler.sendPacket(new UpdateJigsawC2SPacket(
-            pos, id, id, id, big, JigsawBlockEntity.Joint.ALIGNED, 0, 0));
+        Identifier id = Identifier.fromNamespaceAndPath("minecraft", "empty");
+        mc.player.connection.send(new ServerboundSetJigsawBlockPacket(
+            pos, id, id, id, big, JigsawBlockEntity.JointType.ALIGNED, 0, 0));
             packetsSent++;
     }
 
     private void sendCommandBlock(BlockPos pos, String big) {
-        mc.player.networkHandler.sendPacket(new UpdateCommandBlockC2SPacket(
-            pos, big, CommandBlockBlockEntity.Type.REDSTONE, false, false, false));
+        mc.player.connection.send(new ServerboundSetCommandBlockPacket(
+            pos, big, CommandBlockEntity.Mode.REDSTONE, false, false, false));
             packetsSent++;
     }
 

@@ -7,12 +7,12 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.packet.c2s.play.QueryBlockNbtC2SPacket;
-import net.minecraft.network.packet.c2s.play.QueryEntityNbtC2SPacket;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundBlockEntityTagQueryPacket;
+import net.minecraft.network.protocol.game.ServerboundEntityTagQueryPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 
 /**
  * AUDIT: NBT Query Flood (asymmetric serialize cost)
@@ -86,18 +86,18 @@ public class NbtQueryFlood extends Module {
         gr.tick();
         if (!cadence.shouldFire()) return;
 
-        BlockPos blockPos = (mc.crosshairTarget instanceof BlockHitResult bhr)
-            ? bhr.getBlockPos() : mc.player.getBlockPos();
-        Entity entity = (mc.crosshairTarget instanceof EntityHitResult ehr) ? ehr.getEntity() : mc.player;
+        BlockPos blockPos = (mc.hitResult instanceof BlockHitResult bhr)
+            ? bhr.getBlockPos() : mc.player.blockPosition();
+        Entity entity = (mc.hitResult instanceof EntityHitResult ehr) ? ehr.getEntity() : mc.player;
         int entityId = entity != null ? entity.getId() : mc.player.getId();
 
         for (int i = 0; i < perTick.get(); i++) {
             if (mode.get() != Mode.ENTITY) {
-                mc.player.networkHandler.sendPacket(new QueryBlockNbtC2SPacket(txId++, blockPos));
+                mc.player.connection.send(new ServerboundBlockEntityTagQueryPacket(txId++, blockPos));
                 packetsSent++;
             }
             if (mode.get() != Mode.BLOCK) {
-                mc.player.networkHandler.sendPacket(new QueryEntityNbtC2SPacket(txId++, entityId));
+                mc.player.connection.send(new ServerboundEntityTagQueryPacket(txId++, entityId));
                 packetsSent++;
             }
         }

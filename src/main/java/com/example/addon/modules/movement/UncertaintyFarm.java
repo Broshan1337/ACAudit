@@ -8,9 +8,9 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Uncertainty Farm (tolerance-budget spend probe)
@@ -83,7 +83,7 @@ public class UncertaintyFarm extends Module {
 
     private int ticksActive = 0, packetsSent = 0, windowsOpened = 0;
     private int spendLeft = 0;
-    private Vec3d prevVel = Vec3d.ZERO;
+    private Vec3 prevVel = Vec3.ZERO;
     private boolean wasPressed = false;
 
     public UncertaintyFarm() {
@@ -92,7 +92,7 @@ public class UncertaintyFarm extends Module {
     }
 
     @Override
-    public void onActivate() { ticksActive = 0; packetsSent = 0; windowsOpened = 0; spendLeft = 0; prevVel = Vec3d.ZERO; wasPressed = false; obs.onActivate(); }
+    public void onActivate() { ticksActive = 0; packetsSent = 0; windowsOpened = 0; spendLeft = 0; prevVel = Vec3.ZERO; wasPressed = false; obs.onActivate(); }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
@@ -100,7 +100,7 @@ public class UncertaintyFarm extends Module {
         ticksActive++;
         obs.tick();
 
-        Vec3d v = mc.player.getVelocity();
+        Vec3 v = mc.player.getDeltaMovement();
         boolean open = false;
         switch (source.get()) {
             case AUTO_PUSH -> {
@@ -122,25 +122,25 @@ public class UncertaintyFarm extends Module {
         if (spendLeft > 0) {
             spendLeft--;
             // Spend: add the illegal delta in the input/look direction on top of the legitimate velocity.
-            float fwd = mc.player.forwardSpeed, side = mc.player.sidewaysSpeed;
+            float fwd = mc.player.zza, side = mc.player.xxa;
             double f, s;
             if (fwd == 0 && side == 0) { f = 1; s = 0; } // no input: spend straight ahead
             else { double len = Math.sqrt(fwd * fwd + side * side); f = fwd / len; s = side / len; }
-            double yaw = Math.toRadians(mc.player.getYaw());
+            double yaw = Math.toRadians(mc.player.getYRot());
             double sin = Math.sin(yaw), cos = Math.cos(yaw);
             double dx = (f * -sin + s * cos) * spendDelta.get();
             double dz = (f *  cos + s * sin) * spendDelta.get();
-            mc.player.setVelocity(v.x + dx, v.y, v.z + dz);
+            mc.player.setDeltaMovement(v.x + dx, v.y, v.z + dz);
             packetsSent++;
             obs.markSent();
         }
     }
 
-    private boolean blockBelowIsOneOf(net.minecraft.block.Block... blocks) {
-        if (mc.world == null || mc.player == null) return false;
-        BlockPos below = mc.player.getBlockPos().down();
-        var state = mc.world.getBlockState(below);
-        for (var b : blocks) if (state.isOf(b)) return true;
+    private boolean blockBelowIsOneOf(net.minecraft.world.level.block.Block... blocks) {
+        if (mc.level == null || mc.player == null) return false;
+        BlockPos below = mc.player.blockPosition().below();
+        var state = mc.level.getBlockState(below);
+        for (var b : blocks) if (state.is(b)) return true;
         return false;
     }
 

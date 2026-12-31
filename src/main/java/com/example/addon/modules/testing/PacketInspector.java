@@ -12,8 +12,7 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.Packet;
-
+import net.minecraft.network.protocol.Packet;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -81,7 +80,7 @@ public class PacketInspector extends Module {
 
     /** Open the inspector GUI (on the render thread). */
     public void open() {
-        mc.execute(() -> mc.setScreen(new PacketInspectorScreen()));
+        mc.execute(() -> mc.gui.setScreen(new PacketInspectorScreen()));
     }
 
     @EventHandler
@@ -127,9 +126,9 @@ public class PacketInspector extends Module {
      * guard so a packet the C2S encoder can't handle can't take the connection down.
      */
     public void sendNow(Packet<?> packet) {
-        if (packet == null || mc.player == null || mc.getNetworkHandler() == null) return;
+        if (packet == null || mc.player == null || mc.getConnection() == null) return;
         try {
-            mc.getNetworkHandler().sendPacket(packet);
+            mc.getConnection().send(packet);
         } catch (Throwable t) {
             warning("Could not replay %s: %s", PacketDump.typeName(packet), t.getMessage());
         }

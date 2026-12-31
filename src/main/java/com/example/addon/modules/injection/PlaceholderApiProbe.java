@@ -9,8 +9,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -105,8 +104,8 @@ public class PlaceholderApiProbe extends Module {
         if (mc.player == null) { error("Join a server first."); toggle(); return; }
         ticksActive = packetsSent = 0; index = -1; phaseTick = 0;
         hits.clear(); safe.clear(); sawResolution = false;
-        canaryName = mc.getSession() != null ? mc.getSession().getUsername() : mc.player.getName().getString();
-        canaryUuid = mc.player.getUuidAsString();
+        canaryName = mc.getUser() != null ? mc.getUser().getName() : mc.player.getName().getString();
+        canaryUuid = mc.player.getStringUUID();
         if (!deliver.get().contains("{p}"))
             warning("delivery-command has no {p} placeholder — the payload won't be inserted.");
         for (String l : DISCLOSURE.lines()) info("%s", l);
@@ -119,7 +118,7 @@ public class PlaceholderApiProbe extends Module {
         if (index >= PAYLOADS.length) { finish(); return; }
         String payload = PAYLOADS[index];
         String cmd = deliver.get().replace("{p}", payload);
-        mc.player.networkHandler.sendChatCommand(cmd.trim());
+        mc.player.connection.sendCommand(cmd.trim());
         packetsSent++;
         phase = Phase.LISTEN; phaseTick = 0;
     }
@@ -135,7 +134,7 @@ public class PlaceholderApiProbe extends Module {
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
         if (phase != Phase.LISTEN) return;
-        if (!(event.packet instanceof GameMessageS2CPacket m)) return;
+        if (!(event.packet instanceof ClientboundSystemChatPacket m)) return;
         String text = m.content().getString();
         if (text.isBlank() || index < 0 || index >= PAYLOADS.length) return;
         String payload = PAYLOADS[index];

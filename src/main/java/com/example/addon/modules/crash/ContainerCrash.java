@@ -13,16 +13,16 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.world.BlockIterator;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.AbstractChestBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.AbstractChestBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -87,9 +87,9 @@ public class ContainerCrash extends Module {
         if (mc.player == null) return;
         ticksActive++;
         gr.tick();
-        if (GLFW.glfwGetKey(mc.getWindow().getHandle(), GLFW.GLFW_KEY_ESCAPE) == GLFW.GLFW_PRESS) {
+        if (GLFW.glfwGetKey(mc.getWindow().handle(), GLFW.GLFW_KEY_ESCAPE) == GLFW.GLFW_PRESS) {
             toggle();
-            mc.player.closeHandledScreen();
+            mc.player.closeContainer();
             return;
         }
         if (!cadence.shouldFire()) return;
@@ -99,11 +99,11 @@ public class ContainerCrash extends Module {
             Block block = blockState.getBlock();
             if (!(block instanceof AbstractChestBlock) && !(block instanceof ShulkerBoxBlock)) return;
             BlockHitResult bhr = new BlockHitResult(
-                new Vec3d(blockPos.getX(), blockPos.getY(), blockPos.getZ()),
+                new Vec3(blockPos.getX(), blockPos.getY(), blockPos.getZ()),
                 Direction.DOWN, blockPos, false);
-            PlayerInteractBlockC2SPacket pkt = new PlayerInteractBlockC2SPacket(Hand.MAIN_HAND, bhr, 0);
+            ServerboundUseItemOnPacket pkt = new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND, bhr, 0);
             for (int i = 0; i < count; i++) {
-                mc.player.networkHandler.sendPacket(pkt);
+                mc.player.connection.send(pkt);
                 packetsSent++;
             }
         });
@@ -113,7 +113,7 @@ public class ContainerCrash extends Module {
     private void onScreenOpen(OpenScreenEvent event) {
         if (event.screen == null) return;
         if (!mc.isPaused() && !(event.screen instanceof InventoryScreen)
-            && event.screen instanceof HandledScreen) event.setCancelled(true);
+            && event.screen instanceof AbstractContainerScreen) event.setCancelled(true);
     }
 
     @Override
@@ -137,7 +137,7 @@ public class ContainerCrash extends Module {
     @EventHandler
     private void onPlaySound(PlaySoundEvent event) {
         if (!noSound.get()) return;
-        String id = event.sound.getId().toString();
+        String id = event.sound.getIdentifier().toString();
         if (id.contains("chest") || id.contains("shulker_box") || id.contains("ender_chest"))
             event.cancel();
     }

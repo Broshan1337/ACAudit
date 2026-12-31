@@ -9,9 +9,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Spectator Transition Boundary (axis 3)
@@ -76,16 +76,16 @@ public class SpectatorTransition extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.player.currentScreenHandler == null) return;
+        if (mc.player == null || mc.player.containerMenu == null) return;
         ticksActive++;
         obs.tick();
         if (!window.armed()) window.arm();
         if (!window.shouldFire()) return;
 
-        var h = mc.player.currentScreenHandler;
-        mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-            h.syncId, h.getRevision(), (short) (int) slot.get(), (byte) 0, SlotActionType.QUICK_MOVE,
-            new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+        var h = mc.player.containerMenu;
+        mc.player.connection.send(new ServerboundContainerClickPacket(
+            h.containerId, h.getStateId(), (short) (int) slot.get(), (byte) 0, ContainerInput.QUICK_MOVE,
+            new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
         packetsSent++;
         obs.markFired();
     }

@@ -1,7 +1,7 @@
 package com.example.addon.modules.antidupe;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 /**
  * Shared precondition for "a real container / plugin GUI is open".
@@ -27,10 +27,10 @@ public final class GuiState {
     private GuiState() {}
 
     /** True when a real container / station / plugin GUI is open (not the player's own inventory). */
-    public static boolean containerOpen(MinecraftClient mc) {
+    public static boolean containerOpen(Minecraft mc) {
         return mc.player != null
-            && mc.currentScreen instanceof HandledScreen<?>
-            && mc.player.currentScreenHandler != null
-            && mc.player.currentScreenHandler.syncId != 0;
+            && mc.gui.screen() instanceof AbstractContainerScreen<?>
+            && mc.player.containerMenu != null
+            && mc.player.containerMenu.containerId != 0;
     }
 }

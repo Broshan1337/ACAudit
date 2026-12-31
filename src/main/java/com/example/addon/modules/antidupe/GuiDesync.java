@@ -10,13 +10,12 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -111,8 +110,8 @@ public class GuiDesync extends Module {
 
     @EventHandler
     private void onSend(PacketEvent.Send event) {
-        boolean hold = (holdClicks.get() && event.packet instanceof ClickSlotC2SPacket)
-            || (holdClose.get() && event.packet instanceof CloseHandledScreenC2SPacket);
+        boolean hold = (holdClicks.get() && event.packet instanceof ServerboundContainerClickPacket)
+            || (holdClose.get() && event.packet instanceof ServerboundContainerClosePacket);
         if (!hold) return;
         lastEvent = event;
         queue.add(event.packet);
@@ -137,19 +136,19 @@ public class GuiDesync extends Module {
 
     private void grabItemSlots() {
         if (!GuiState.containerOpen(mc)) return;   // don't quick-move the player's own inventory when no container is open
-        var handler = mc.player.currentScreenHandler;
+        var handler = mc.player.containerMenu;
         if (handler == null) return;
         int containerSlots = handler.slots.size() - 36;
         if (containerSlots <= 0) return;
-        int syncId = handler.syncId;
-        int rev = handler.getRevision();
+        int syncId = handler.containerId;
+        int rev = handler.getStateId();
         for (int i = 0; i < containerSlots; i++) {
-            ItemStack stack = handler.slots.get(i).getStack();
+            ItemStack stack = handler.slots.get(i).getItem();
             if (stack.isEmpty()) continue;
             // generates a ClickSlot which onSend() will hold
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                syncId, rev, (short) i, (byte) 0, SlotActionType.QUICK_MOVE,
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+            mc.player.connection.send(new ServerboundContainerClickPacket(
+                syncId, rev, (short) i, (byte) 0, ContainerInput.QUICK_MOVE,
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
     }
@@ -160,7 +159,7 @@ public class GuiDesync extends Module {
         info("Releasing %d held container packets (%s)", ordered.size(), releaseOrder.get());
         for (Packet<?> pkt : ordered) {
             if (lastEvent != null) lastEvent.sendSilently(pkt);
-            else if (mc.player != null) mc.player.networkHandler.getConnection().send(pkt);
+            else if (mc.player != null) mc.player.connection.getConnection().send(pkt);
         }
         queue.clear();
         held = 0;
@@ -173,7 +172,7 @@ public class GuiDesync extends Module {
             case REVERSED -> { List<Packet<?>> r = new ArrayList<>(q); java.util.Collections.reverse(r); return r; }
             case CLOSE_FIRST, CLICKS_FIRST -> {
                 List<Packet<?>> closes = new ArrayList<>(), clicks = new ArrayList<>();
-                for (Packet<?> p : q) (p instanceof CloseHandledScreenC2SPacket ? closes : clicks).add(p);
+                for (Packet<?> p : q) (p instanceof ServerboundContainerClosePacket ? closes : clicks).add(p);
                 List<Packet<?>> r = new ArrayList<>(q.size());
                 if (releaseOrder.get() == ReleaseOrder.CLOSE_FIRST) { r.addAll(closes); r.addAll(clicks); }
                 else { r.addAll(clicks); r.addAll(closes); }

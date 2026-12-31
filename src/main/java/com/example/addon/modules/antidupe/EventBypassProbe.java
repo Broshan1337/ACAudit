@@ -8,11 +8,11 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.CreativeInventoryActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * AUDIT: Event-Bypass Probe (axis 3 — packet layer vs plugin layer)
@@ -86,15 +86,15 @@ public class EventBypassProbe extends Module {
         if (!window.shouldFire()) return;
 
         switch (path.get()) {
-            case OFFHAND_SWAP -> mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                PlayerActionC2SPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ORIGIN, Direction.DOWN));
-            case DROP_ACTION -> mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                PlayerActionC2SPacket.Action.DROP_ALL_ITEMS, BlockPos.ORIGIN, Direction.DOWN));
+            case OFFHAND_SWAP -> mc.player.connection.send(new ServerboundPlayerActionPacket(
+                ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN));
+            case DROP_ACTION -> mc.player.connection.send(new ServerboundPlayerActionPacket(
+                ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS, BlockPos.ZERO, Direction.DOWN));
             case CREATIVE_SET -> {
-                ItemStack t = mc.player.getInventory().getStack(
+                ItemStack t = mc.player.getInventory().getItem(
                     slot.get() >= 36 && slot.get() <= 44 ? slot.get() - 36 : 0);
                 ItemStack s = t.isEmpty() ? ItemStack.EMPTY : t.copy();
-                mc.player.networkHandler.sendPacket(new CreativeInventoryActionC2SPacket(slot.get(), s));
+                mc.player.connection.send(new ServerboundSetCreativeModeSlotPacket(slot.get(), s));
             }
         }
         packetsSent++;

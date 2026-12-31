@@ -7,11 +7,11 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: X-Carry (item carry through ephemeral slots across a container close)
@@ -23,7 +23,7 @@ import net.minecraft.screen.sync.ItemStackHash;
  * on every close path, so an item parked there can be carried into the next screen or duplicated.
  *
  * <p>The probe parks a stack in a chosen ephemeral slot and then sends
- * {@link CloseHandledScreenC2SPacket}. On a hardened server the item is atomically returned to the
+ * {@link ServerboundContainerClosePacket}. On a hardened server the item is atomically returned to the
  * player inventory (no gain, no loss). On a vulnerable one it persists in the ephemeral slot,
  * duplicates, or is silently voided — all findings.
  *
@@ -75,36 +75,36 @@ public class XCarryProbe extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || !(mc.currentScreen instanceof HandledScreen<?>)) return;
+        if (mc.player == null || !(mc.gui.screen() instanceof AbstractContainerScreen<?>)) return;
         boolean pressed = key.get().isPressed();
         boolean fire = pressed && !wasPressed;
         wasPressed = pressed;
         if (!fire) return;
 
-        var handler = mc.player.currentScreenHandler;
-        int syncId = handler.syncId, rev = handler.getRevision();
+        var handler = mc.player.containerMenu;
+        int syncId = handler.containerId, rev = handler.getStateId();
 
         // Pick the source stack up into the cursor.
-        send(syncId, rev, (short) (int) sourceSlot.get(), (byte) 0, SlotActionType.PICKUP);
+        send(syncId, rev, (short) (int) sourceSlot.get(), (byte) 0, ContainerInput.PICKUP);
 
         if (target.get() != Target.CURSOR) {
             // Place it into the ephemeral slot, leaving it there.
-            send(syncId, handler.getRevision(), (short) targetSlotId(), (byte) 0, SlotActionType.PICKUP);
+            send(syncId, handler.getStateId(), (short) targetSlotId(), (byte) 0, ContainerInput.PICKUP);
             info("Parked item from slot %d into %s (slot %d).", sourceSlot.get(), target.get(), targetSlotId());
         } else {
             info("Item picked up into the CURSOR — will be carried on close.");
         }
 
         if (closeAfter.get()) {
-            mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(syncId));
+            mc.player.connection.send(new ServerboundContainerClosePacket(syncId));
             packetsSent++;
             info("Sent close with the item still in %s. Now re-open and check: did it come back (GOOD), dupe, or vanish?", target.get());
         }
     }
 
-    private void send(int syncId, int rev, short slot, byte button, SlotActionType type) {
-        mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-            syncId, rev, slot, button, type, new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+    private void send(int syncId, int rev, short slot, byte button, ContainerInput type) {
+        mc.player.connection.send(new ServerboundContainerClickPacket(
+            syncId, rev, slot, button, type, new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
         packetsSent++;
     }
 

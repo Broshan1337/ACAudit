@@ -7,9 +7,8 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -127,7 +126,7 @@ public class Blink extends Module {
 
     @EventHandler
     private void onSend(PacketEvent.Send event) {
-        boolean hold = filter.get() == Filter.ALL || event.packet instanceof PlayerMoveC2SPacket;
+        boolean hold = filter.get() == Filter.ALL || event.packet instanceof ServerboundMovePlayerPacket;
         if (!hold) return;
 
         queue.add(event.packet);
@@ -159,7 +158,7 @@ public class Blink extends Module {
 
     private void sendPacket(Packet<?> p) {
         if (lastEvent != null) { lastEvent.sendSilently(p); packetsSent++; }
-        else if (mc.player != null) { mc.player.networkHandler.getConnection().send(p); packetsSent++; }
+        else if (mc.player != null) { mc.player.connection.getConnection().send(p); packetsSent++; }
     }
 
     private int computeTarget() {

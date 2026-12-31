@@ -89,7 +89,7 @@ public class SchedulerSoak extends Module {
         int period = Math.max(1, 20 / Math.max(1, perSecond.get()));
         if (++tickInPeriod >= period) {
             tickInPeriod = 0;
-            mc.player.networkHandler.sendChatCommand(command.get().trim());
+            mc.player.connection.sendCommand(command.get().trim());
             packetsSent++;
             gr.markFired();
         }

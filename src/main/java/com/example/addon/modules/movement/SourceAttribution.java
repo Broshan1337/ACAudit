@@ -7,9 +7,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Source Attribution (velocity-source distinction probe)
@@ -63,12 +63,12 @@ public class SourceAttribution extends Module {
 
     private String source() {
         if (mc.player == null) return "none";
-        if (mc.player.isGliding()) return "elytra";
+        if (mc.player.isFallFlying()) return "elytra";
         if (mc.player.getVehicle() != null) return "vehicle";
-        if (mc.player.isTouchingWater()) return "water";
-        BlockPos below = mc.player.getBlockPos().down();
-        var st = mc.world != null ? mc.world.getBlockState(below) : null;
-        if (st != null && (st.isOf(Blocks.ICE) || st.isOf(Blocks.PACKED_ICE) || st.isOf(Blocks.BLUE_ICE) || st.isOf(Blocks.FROSTED_ICE)))
+        if (mc.player.isInWater()) return "water";
+        BlockPos below = mc.player.blockPosition().below();
+        var st = mc.level != null ? mc.level.getBlockState(below) : null;
+        if (st != null && (st.is(Blocks.ICE) || st.is(Blocks.PACKED_ICE) || st.is(Blocks.BLUE_ICE) || st.is(Blocks.FROSTED_ICE)))
             return "ice";
         return "none";
     }
@@ -79,16 +79,16 @@ public class SourceAttribution extends Module {
         ticksActive++;
         obs.tick();
 
-        float fwd = mc.player.forwardSpeed, side = mc.player.sidewaysSpeed;
+        float fwd = mc.player.zza, side = mc.player.xxa;
         if (fwd == 0 && side == 0) return;
         observedSource = source();
 
         double len = Math.sqrt(fwd * fwd + side * side);
         double f = fwd / len, s = side / len;
-        double yaw = Math.toRadians(mc.player.getYaw());
+        double yaw = Math.toRadians(mc.player.getYRot());
         double sin = Math.sin(yaw), cos = Math.cos(yaw);
-        Vec3d v = mc.player.getVelocity();
-        mc.player.setVelocity((f * -sin + s * cos) * speed.get(), v.y, (f * cos + s * sin) * speed.get());
+        Vec3 v = mc.player.getDeltaMovement();
+        mc.player.setDeltaMovement((f * -sin + s * cos) * speed.get(), v.y, (f * cos + s * sin) * speed.get());
         obs.markSent();
     }
 

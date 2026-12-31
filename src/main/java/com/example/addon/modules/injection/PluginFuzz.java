@@ -16,9 +16,8 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -111,9 +110,9 @@ public class PluginFuzz extends Module {
 
     @Override
     public void onActivate() {
-        if (mc.world == null || mc.player == null) { error("Join a server first."); toggle(); return; }
-        String address = mc.getCurrentServerEntry() != null ? mc.getCurrentServerEntry().address
-            : (mc.isInSingleplayer() ? "singleplayer" : "unknown");
+        if (mc.level == null || mc.player == null) { error("Join a server first."); toggle(); return; }
+        String address = mc.getCurrentServer() != null ? mc.getCurrentServer().ip
+            : (mc.isLocalServer() ? "singleplayer" : "unknown");
         if (safetyChecks.get() && !isLocal(address) && !iOwnServer.get()) {
             error("Remote server '%s'. Enable Safety > i-own-this-server to confirm authorisation.", address); toggle(); return;
         }
@@ -174,7 +173,7 @@ public class PluginFuzz extends Module {
         stepStart = System.currentTimeMillis();
         String cmd = s.cmd().template.replace("{x}", s.payload().text);
         if (!"TestUser123".equals(testTarget.get())) cmd = cmd.replace("TestUser123", testTarget.get());
-        mc.player.networkHandler.sendChatCommand(cmd);
+        mc.player.connection.sendCommand(cmd);
         if (logEach.get()) info("[%d/%d] %s :: /%s", index + 1, plan.size(), s.plugin().id, cmd);
     }
 
@@ -208,7 +207,7 @@ public class PluginFuzz extends Module {
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
         if (!running) return;
-        if (event.packet instanceof GameMessageS2CPacket m) {
+        if (event.packet instanceof ClientboundSystemChatPacket m) {
             String text = m.content().getString();
             if (text.isBlank()) return;
             if (firstReplyMs == 0) firstReplyMs = System.currentTimeMillis();
@@ -216,7 +215,7 @@ public class PluginFuzz extends Module {
                 SqlErrorFingerprint.Hit h = SqlErrorFingerprint.scan(text);
                 if (h.found()) { leak = h.match(); leakEngine = h.engine(); if (logEach.get()) warning("  DB error leaked (%s): %s", h.engine(), text); }
             }
-        } else if (event.packet instanceof DisconnectS2CPacket d) {
+        } else if (event.packet instanceof ClientboundDisconnectPacket d) {
             kicked = true; kickReason = d.reason().getString();
         }
     }
@@ -227,7 +226,7 @@ public class PluginFuzz extends Module {
         info("==== Plugin-fuzz complete: %d step(s), %d flagged ====", plan.size(), findings);
         for (String l : report.summaryLineDetail()) info("%s", l);
         if (saveFile.get()) {
-            File json = report.save(mc.runDirectory, "pluginfuzz");
+            File json = report.save(mc.gameDirectory, "pluginfuzz");
             if (json != null) info("Report: %s(.txt/.md/.json)", json.getAbsolutePath().replaceAll("\\.json$", ""));
         }
         if (isActive()) toggle();

@@ -8,9 +8,9 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.util.Hand;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.world.InteractionHand;
 
 /**
  * AUDIT: Combat-State Probe (combat↔movement boundary — axis 5)
@@ -89,21 +89,20 @@ public class CombatStateProbe extends Module {
         wasPressed = p;
         if (!fire) return;
 
-        if (mc.targetedEntity == null) { warning("Look at a target entity first."); return; }
+        if (mc.crosshairPickEntity == null) { warning("Look at a target entity first."); return; }
 
         // Establish the requested movement state immediately before the attack.
         switch (mode.get()) {
-            case APEX -> mc.player.setVelocity(mc.player.getVelocity().x, 0.0, mc.player.getVelocity().z);
+            case APEX -> mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 0.0, mc.player.getDeltaMovement().z);
             case MOVING -> { /* attack is sent mid-movement; observer captures the timing gap */ }
             case SPRINT_DESYNC -> mc.player.setSprinting(!mc.player.isSprinting());
         }
 
-        mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
-        mc.player.networkHandler.sendPacket(PlayerInteractEntityC2SPacket.attack(
-            mc.targetedEntity, mc.player.isSneaking()));
+        mc.player.connection.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+        mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundAttackPacket(mc.crosshairPickEntity.getId()));
         packetsSent += 2;
         obs.markSent();
-        info("Sent probe attack (%s) on %s.", mode.get(), mc.targetedEntity.getType().toString());
+        info("Sent probe attack (%s) on %s.", mode.get(), mc.crosshairPickEntity.getType().toString());
     }
 
     @Override

@@ -2,14 +2,14 @@ package com.example.addon.packet;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.listener.ServerPlayPacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.state.PlayStateFactories;
-import net.minecraft.registry.DynamicRegistryManager;
 import java.util.Base64;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.GameProtocols;
+import net.minecraft.network.protocol.game.ServerGamePacketListener;
 
 /**
  * Encodes/decodes C2S play packets to/from wire bytes, so a captured sequence can be
@@ -23,11 +23,11 @@ import java.util.Base64;
 public final class PacketCodecIO {
     private PacketCodecIO() {}
 
-    private static PacketCodec<ByteBuf, Packet<? super ServerPlayPacketListener>> codec() {
-        var nh = MinecraftClient.getInstance().getNetworkHandler();
+    private static StreamCodec<ByteBuf, Packet<? super ServerGamePacketListener>> codec() {
+        var nh = Minecraft.getInstance().getConnection();
         if (nh == null) return null;
-        DynamicRegistryManager drm = nh.getRegistryManager();
-        return PlayStateFactories.C2S.bind(RegistryByteBuf.makeFactory(drm), () -> false).codec();
+        RegistryAccess drm = nh.registryAccess();
+        return GameProtocols.SERVERBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(drm), () -> false).codec();
     }
 
     /** Encode an outbound (C2S) packet to wire bytes (incl. its packet-id), or null. */
@@ -38,7 +38,7 @@ public final class PacketCodecIO {
             var c = codec();
             if (c == null) return null;
             ByteBuf buf = Unpooled.buffer();
-            c.encode(buf, (Packet<? super ServerPlayPacketListener>) packet);
+            c.encode(buf, (Packet<? super ServerGamePacketListener>) packet);
             byte[] b = new byte[buf.readableBytes()];
             buf.readBytes(b);
             buf.release();

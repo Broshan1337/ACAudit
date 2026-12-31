@@ -12,11 +12,11 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.network.packet.s2c.play.ScreenHandlerSlotUpdateS2CPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Window-Swap Race (Paper InventoryView desync)
@@ -98,7 +98,7 @@ public class WindowSwapRace extends Module {
         info("Open a container and let it switch (or open a second). The module remembers the previous syncId to click as the stale window.");
     }
 
-    private SlotActionType act() { return action.get() == Action.PICKUP ? SlotActionType.PICKUP : SlotActionType.QUICK_MOVE; }
+    private ContainerInput act() { return action.get() == Action.PICKUP ? ContainerInput.PICKUP : ContainerInput.QUICK_MOVE; }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
@@ -108,7 +108,7 @@ public class WindowSwapRace extends Module {
 
         // Track syncId transitions: when the live syncId changes, the old one becomes the stale window.
         if (GuiState.containerOpen(mc)) {
-            int cur = mc.player.currentScreenHandler.syncId;
+            int cur = mc.player.containerMenu.containerId;
             if (cur != liveSyncId) { if (liveSyncId != -1) staleSyncId = liveSyncId; liveSyncId = cur; }
         }
         if (!GuiState.containerOpen(mc) || staleSyncId == -1) return;
@@ -118,18 +118,18 @@ public class WindowSwapRace extends Module {
         else { boolean p = key.get().isPressed(); fire = p && !wasPressed; wasPressed = p; }
         if (!fire) return;
 
-        int rev = mc.player.currentScreenHandler.getRevision();
+        int rev = mc.player.containerMenu.getStateId();
         for (int i = 0; i < attempts.get(); i++) {
             // Live window click.
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
+            mc.player.connection.send(new ServerboundContainerClickPacket(
                 liveSyncId, rev, (short) (int) slot.get(), (byte) 0, act(),
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
-            if (closeLive.get()) { mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(liveSyncId)); packetsSent++; }
+            if (closeLive.get()) { mc.player.connection.send(new ServerboundContainerClosePacket(liveSyncId)); packetsSent++; }
             // Stale window click — the window the client no longer has open.
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
+            mc.player.connection.send(new ServerboundContainerClickPacket(
                 staleSyncId, 0, (short) (int) slot.get(), (byte) 0, act(),
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
         obs.markFired();
@@ -152,7 +152,7 @@ public class WindowSwapRace extends Module {
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
         obs.survey(event.packet, l -> info("%s", l));
-        if (event.packet instanceof ScreenHandlerSlotUpdateS2CPacket p && p.getSyncId() == staleSyncId && staleSyncId != -1)
+        if (event.packet instanceof ClientboundContainerSetSlotPacket p && p.getContainerId() == staleSyncId && staleSyncId != -1)
             staleAccepted++;
     }
 

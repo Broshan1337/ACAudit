@@ -10,9 +10,9 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Inventory Sweep
@@ -78,17 +78,17 @@ public class InventorySweep extends Module {
     }
 
     private byte button() { return (byte) (action.get() == Action.RIGHT ? 1 : 0); }
-    private SlotActionType act() {
+    private ContainerInput act() {
         return switch (action.get()) {
-            case PICKUP, RIGHT -> SlotActionType.PICKUP;
-            case QUICK_MOVE -> SlotActionType.QUICK_MOVE;
-            case THROW -> SlotActionType.THROW;
+            case PICKUP, RIGHT -> ContainerInput.PICKUP;
+            case QUICK_MOVE -> ContainerInput.QUICK_MOVE;
+            case THROW -> ContainerInput.THROW;
         };
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.player.currentScreenHandler == null) return;
+        if (mc.player == null || mc.player.containerMenu == null) return;
         ticksActive++;
         obs.tick();
 
@@ -97,17 +97,17 @@ public class InventorySweep extends Module {
         else { boolean p = key.get().isPressed(); fire = p && !wasPressed; wasPressed = p; }
         if (!fire) return;
 
-        var handler = mc.player.currentScreenHandler;
+        var handler = mc.player.containerMenu;
         int total = handler.slots.size();
         int hi = containerOnly.get() ? Math.max(0, total - 36) : total;
-        int syncId = handler.syncId;
-        int rev = handler.getRevision();
+        int syncId = handler.containerId;
+        int rev = handler.getStateId();
 
         for (int slot = 0; slot < hi; slot++) {
             for (int c = 0; c < clicksPerSlot.get(); c++) {
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
+                mc.player.connection.send(new ServerboundContainerClickPacket(
                     syncId, rev, (short) slot, button(), act(),
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
             }
         }

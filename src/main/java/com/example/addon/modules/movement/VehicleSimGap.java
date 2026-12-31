@@ -7,11 +7,11 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.network.packet.c2s.play.VehicleMoveC2SPacket;
-import net.minecraft.network.packet.s2c.play.VehicleMoveS2CPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Vehicle Sim-Gap (vehicle-specific prediction-gap probe)
@@ -91,23 +91,23 @@ public class VehicleSimGap extends Module {
         Entity vehicle = mc.player.getVehicle();
         if (vehicle == null) { warning("Not riding a vehicle, disabling."); toggle(); return; }
 
-        double yaw = Math.toRadians(mc.player.getYaw());
+        double yaw = Math.toRadians(mc.player.getYRot());
         double dirX = -Math.sin(yaw), dirZ = Math.cos(yaw);
-        Vec3d p = vehicle.getEntityPos();
+        Vec3 p = vehicle.position();
 
         switch (mode.get()) {
             case ICE_OVERSPEED -> {
                 double dx = dirX * spendDelta.get(), dz = dirZ * spendDelta.get();
-                vehicle.setPosition(p.x + dx, p.y, p.z + dz);
-                vehicle.setVelocity(vehicle.getVelocity().x + dx, vehicle.getVelocity().y, vehicle.getVelocity().z + dz);
-                mc.player.networkHandler.sendPacket(VehicleMoveC2SPacket.fromVehicle(vehicle));
+                vehicle.setPos(p.x + dx, p.y, p.z + dz);
+                vehicle.setDeltaMovement(vehicle.getDeltaMovement().x + dx, vehicle.getDeltaMovement().y, vehicle.getDeltaMovement().z + dz);
+                mc.player.connection.send(ServerboundMoveVehiclePacket.fromEntity(vehicle));
                 packetsSent++;
             }
             case PASSENGER_DESYNC -> {
                 // Report the vehicle where it is, but the passenger at an offset, same tick.
-                mc.player.networkHandler.sendPacket(VehicleMoveC2SPacket.fromVehicle(vehicle));
+                mc.player.connection.send(ServerboundMoveVehiclePacket.fromEntity(vehicle));
                 double off = desyncOffset.get();
-                mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(
+                mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(
                     p.x + dirX * off, p.y, p.z + dirZ * off, false, false));
                 packetsSent += 2;
             }
@@ -128,7 +128,7 @@ public class VehicleSimGap extends Module {
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
         obs.onReceive(event.packet);
-        if (event.packet instanceof VehicleMoveS2CPacket) vehicleCorrections++;
+        if (event.packet instanceof ClientboundMoveVehiclePacket) vehicleCorrections++;
     }
 
     @EventHandler

@@ -20,21 +20,49 @@ repositories {
 }
 
 dependencies {
+    // Fabric (Minecraft 26.x is unobfuscated: no mappings line, plain implementation)
     minecraft(libs.minecraft)
-    mappings(variantOf(libs.yarn) { classifier("v2") })
-    modImplementation(libs.fabric.loader)
-    modImplementation(libs.meteor.client)
-    // Networking API: lets channel-flood register an outbound custom-payload type
-    // (PayloadTypeRegistry). Already resolved transitively via Meteor at runtime;
-    // declared here so it is on the compile classpath too.
-    modImplementation("net.fabricmc.fabric-api:fabric-networking-api-v1:5.1.4+4ebb5c0853")
+    implementation(libs.fabric.loader)
+
+    // Fabric API (networking / payload registry used by the addon)
+    implementation(libs.fabric.api)
+
+    // Meteor
+    implementation(libs.meteor.client)
+}
+
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(libs.versions.jdk.get().toInt()))
+    }
+}
+
+fun toMinecraftCompat(version: String): String {
+    val stable = Regex("""^(\d{2})\.([1-9]\d*)(?:\.(\d+))?$""")
+
+    stable.matchEntire(version)?.let {
+        val (year, drop, _) = it.destructured
+        return "~$year.$drop"
+    }
+
+    val pre = Regex("""^(\d{2})\.([1-9]\d*)-pre[-.](\d+)$""")
+    pre.matchEntire(version)?.let {
+        return version.replace("-pre-", "-pre.")
+    }
+
+    val rc = Regex("""^(\d{2})\.([1-9]\d*)-rc[-.](\d+)$""")
+    rc.matchEntire(version)?.let {
+        return version.replace("-rc-", "-rc.")
+    }
+
+    return version
 }
 
 tasks {
     processResources {
         val propertyMap = mapOf(
             "version"           to project.version,
-            "minecraft_version" to libs.versions.minecraft.get(),
+            "minecraft_version" to toMinecraftCompat(libs.versions.minecraft.get()),
             "jdk_version"       to libs.versions.jdk.get(),
         )
 
@@ -52,14 +80,9 @@ tasks {
         }
     }
 
-    java {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
-    }
-
     withType<JavaCompile> {
         options.encoding = "UTF-8"
-        options.release = 21
+        options.release = 25
         options.compilerArgs.add("-Xlint:deprecation")
         options.compilerArgs.add("-Xlint:unchecked")
     }

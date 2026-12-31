@@ -1,9 +1,9 @@
 package com.example.addon.modules.testing;
 
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
 /**
  * A client-encodable plugin-message payload on an ARBITRARY registered channel.
@@ -16,13 +16,13 @@ import net.minecraft.util.Identifier;
  * init; the wire format is the channel Identifier (from getId()) followed by the
  * raw body this codec writes verbatim.
  */
-public record PluginChannelPayload(Identifier channel, byte[] body) implements CustomPayload {
-    public static PacketCodec<RegistryByteBuf, PluginChannelPayload> codec(Identifier ch) {
-        return PacketCodec.of(
+public record PluginChannelPayload(Identifier channel, byte[] body) implements CustomPacketPayload {
+    public static StreamCodec<RegistryFriendlyByteBuf, PluginChannelPayload> codec(Identifier ch) {
+        return StreamCodec.ofMember(
             (value, buf) -> buf.writeBytes(value.body),
             buf -> { byte[] b = new byte[buf.readableBytes()]; buf.readBytes(b); return new PluginChannelPayload(ch, b); });
     }
 
     @Override
-    public CustomPayload.Id<? extends CustomPayload> getId() { return new CustomPayload.Id<>(channel); }
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() { return new CustomPacketPayload.Type<>(channel); }
 }

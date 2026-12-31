@@ -11,11 +11,11 @@ import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Crate / Loot-Box Result Race (grab-before-animation-completes)
@@ -87,7 +87,7 @@ public class CrateResultRace extends Module {
 
     @EventHandler
     private void onOpenScreen(OpenScreenEvent event) {
-        if (event.screen instanceof HandledScreen) window = animationTicks.get();
+        if (event.screen instanceof AbstractContainerScreen) window = animationTicks.get();
     }
 
     @EventHandler
@@ -97,21 +97,21 @@ public class CrateResultRace extends Module {
         if (window <= 0) return;
         if (!GuiState.containerOpen(mc)) { window = 0; return; }
 
-        var handler = mc.player.currentScreenHandler;
-        int syncId = handler.syncId;
-        int rev = handler.getRevision();
+        var handler = mc.player.containerMenu;
+        int syncId = handler.containerId;
+        int rev = handler.getStateId();
         int lo, hi;
         if (allSlots.get()) { lo = 0; hi = Math.max(0, handler.slots.size() - 36); }
         else { lo = resultSlot.get(); hi = resultSlot.get() + 1; }
 
         for (int slot = lo; slot < hi && slot < handler.slots.size(); slot++) {
             for (int c = 0; c < clicksPerTick.get(); c++) {
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                    syncId, rev, (short) slot, (byte) 0, SlotActionType.PICKUP,
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
-                mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                    syncId, rev, (short) slot, (byte) 0, SlotActionType.QUICK_MOVE,
-                    new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                mc.player.connection.send(new ServerboundContainerClickPacket(
+                    syncId, rev, (short) slot, (byte) 0, ContainerInput.PICKUP,
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
+                mc.player.connection.send(new ServerboundContainerClickPacket(
+                    syncId, rev, (short) slot, (byte) 0, ContainerInput.QUICK_MOVE,
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
                 packetsSent += 2;
             }
         }

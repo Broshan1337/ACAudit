@@ -8,9 +8,9 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Server-Tick Sync (precise burst delivery for tick-boundary and revision races)
@@ -123,9 +123,9 @@ public class ServerTickSync extends Module {
 
     private void fireRevision() {
         if (payload.get() == Payload.CLICK && !GuiState.containerOpen(mc)) { info("Open a container for REVISION_TARGET clicks."); return; }
-        int syncId = mc.player.currentScreenHandler.syncId;
-        int rev = mc.player.currentScreenHandler.getRevision() + revisionOffset.get();
-        info("Firing revision-stamped burst: %d packets at rev %d (current %d).", burst.get(), rev, mc.player.currentScreenHandler.getRevision());
+        int syncId = mc.player.containerMenu.containerId;
+        int rev = mc.player.containerMenu.getStateId() + revisionOffset.get();
+        info("Firing revision-stamped burst: %d packets at rev %d (current %d).", burst.get(), rev, mc.player.containerMenu.getStateId());
         for (int i = 0; i < burst.get(); i++) sendClick(syncId, rev);
         fires++;
     }
@@ -133,25 +133,25 @@ public class ServerTickSync extends Module {
     private void fireBurst() {
         fires++;
         if (payload.get() == Payload.COMMAND) {
-            for (int i = 0; i < burst.get(); i++) { mc.player.networkHandler.sendChatCommand(command.get().trim()); packetsSent++; }
+            for (int i = 0; i < burst.get(); i++) { mc.player.connection.sendCommand(command.get().trim()); packetsSent++; }
         } else {
             if (!GuiState.containerOpen(mc)) return;
-            int syncId = mc.player.currentScreenHandler.syncId;
-            int rev = mc.player.currentScreenHandler.getRevision();
+            int syncId = mc.player.containerMenu.containerId;
+            int rev = mc.player.containerMenu.getStateId();
             for (int i = 0; i < burst.get(); i++) sendClick(syncId, rev);
         }
     }
 
     private void sendClick(int syncId, int rev) {
-        mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-            syncId, rev, (short) (int) slot.get(), (byte) 0, SlotActionType.PICKUP,
-            new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+        mc.player.connection.send(new ServerboundContainerClickPacket(
+            syncId, rev, (short) (int) slot.get(), (byte) 0, ContainerInput.PICKUP,
+            new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
         packetsSent++;
     }
 
     private long pingMs() {
-        if (mc.getNetworkHandler() == null || mc.player == null) return 0;
-        var e = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+        if (mc.getConnection() == null || mc.player == null) return 0;
+        var e = mc.getConnection().getPlayerInfo(mc.player.getUUID());
         return e == null ? 0 : Math.max(0, e.getLatency());
     }
 

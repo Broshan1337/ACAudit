@@ -7,9 +7,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.packet.c2s.play.VehicleMoveC2SPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * AUDIT: Vehicle Move (boat / minecart fly & speed)
@@ -95,8 +95,8 @@ public class VehicleMove extends Module {
         Entity vehicle = mc.player.getVehicle();
         if (vehicle == null) { warning("Not riding a vehicle, disabling."); toggle(); return; }
 
-        double f = mc.player.forwardSpeed;
-        double s = mc.player.sidewaysSpeed;
+        double f = mc.player.zza;
+        double s = mc.player.xxa;
 
         if (sendOnlyOnChange.get() && f == 0 && s == 0) return;
 
@@ -107,7 +107,7 @@ public class VehicleMove extends Module {
             double noise = directionNoise.get();
             double jit = speedJitter.get() > 0 ? (Math.random() * 2 - 1) * speedJitter.get() : 0;
             double h = horizontal.get() * (1.0 + jit);
-            double yaw = Math.toRadians(mc.player.getYaw()
+            double yaw = Math.toRadians(mc.player.getYRot()
                 + (noise > 0 ? (Math.random() * 2 - 1) * noise : 0));
             double sin = Math.sin(yaw), cos = Math.cos(yaw);
             vx = (f * -sin + s * cos) * h;
@@ -116,17 +116,17 @@ public class VehicleMove extends Module {
 
         double vy;
         if (mode.get() == Mode.FLY) {
-            if (mc.options.jumpKey.isPressed()) vy = vertical.get();
-            else if (mc.options.sneakKey.isPressed()) vy = -vertical.get();
+            if (mc.options.keyJump.isDown()) vy = vertical.get();
+            else if (mc.options.keyShift.isDown()) vy = -vertical.get();
             else vy = 0;
         } else {
-            vy = vehicle.getVelocity().y;
+            vy = vehicle.getDeltaMovement().y;
         }
 
-        Vec3d p = vehicle.getEntityPos();
-        vehicle.setPosition(p.x + vx, p.y + vy, p.z + vz);
-        vehicle.setVelocity(vx, vy, vz);
-        mc.player.networkHandler.sendPacket(VehicleMoveC2SPacket.fromVehicle(vehicle));
+        Vec3 p = vehicle.position();
+        vehicle.setPos(p.x + vx, p.y + vy, p.z + vz);
+        vehicle.setDeltaMovement(vx, vy, vz);
+        mc.player.connection.send(ServerboundMoveVehiclePacket.fromEntity(vehicle));
         packetsSent++;
         obs.markSent();
     }

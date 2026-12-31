@@ -84,7 +84,7 @@ public class OmniSprint extends Module {
         if (!inBurst) { mc.player.setSprinting(false); return; }
 
         if (directionalOnly.get()) {
-            float f = mc.player.forwardSpeed, s = mc.player.sidewaysSpeed;
+            float f = mc.player.zza, s = mc.player.xxa;
             if (s == 0 && f >= 0) return;
         }
 

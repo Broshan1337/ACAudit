@@ -6,10 +6,10 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.common.ClientOptionsC2SPacket;
-import net.minecraft.network.packet.c2s.common.SyncedClientOptions;
-import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
+import net.minecraft.network.protocol.common.ServerboundClientInformationPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.server.level.ClientInformation;
 
 /**
  * AUDIT: Metadata Flood (legal high-frequency CPU abuse)
@@ -85,18 +85,18 @@ public class MetadataFlood extends Module {
         switch (m) {
             case SPRINT_TOGGLE -> {
                 sprintState = !sprintState;
-                mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player,
-                    sprintState ? ClientCommandC2SPacket.Mode.START_SPRINTING
-                                : ClientCommandC2SPacket.Mode.STOP_SPRINTING));
+                mc.player.connection.send(new ServerboundPlayerCommandPacket(mc.player,
+                    sprintState ? ServerboundPlayerCommandPacket.Action.START_SPRINTING
+                                : ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
                 packetsSent++;
             }
             case HELD_SLOT -> {
                 slot = (slot + 1) % 9;
-                mc.player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(slot));
+                mc.player.connection.send(new ServerboundSetCarriedItemPacket(slot));
                 packetsSent++;
             }
             case CLIENT_SETTINGS -> {
-                mc.player.networkHandler.sendPacket(new ClientOptionsC2SPacket(SyncedClientOptions.createDefault()));
+                mc.player.connection.send(new ServerboundClientInformationPacket(ClientInformation.createDefault()));
                 packetsSent++;
             }
             case MIXED -> {}

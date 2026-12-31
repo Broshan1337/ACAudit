@@ -10,10 +10,10 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.world.phys.BlockHitResult;
 
 /**
  * AUDIT: Fast-Mine (break-time validation test)
@@ -88,24 +88,24 @@ public class FastMine extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         ticksActive++;
         gr.tick();
-        if (!(mc.crosshairTarget instanceof BlockHitResult hit)) return;
+        if (!(mc.hitResult instanceof BlockHitResult hit)) return;
         if (timer > 0) { timer--; return; }
         if (!cadence.shouldFire()) return;
 
         BlockPos pos = hit.getBlockPos();
-        Direction dir = hit.getSide();
+        Direction dir = hit.getDirection();
 
         for (int i = 0; i < cyclesPerTick.get(); i++) {
-            mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, pos, dir));
+            mc.player.connection.send(new ServerboundPlayerActionPacket(
+                ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, pos, dir));
             packetsSent++;
-            mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, pos, dir));
+            mc.player.connection.send(new ServerboundPlayerActionPacket(
+                ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, pos, dir));
             packetsSent++;
-            if (swing.get()) mc.player.swingHand(net.minecraft.util.Hand.MAIN_HAND);
+            if (swing.get()) mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         }
         gr.markFired();
         TestCadence.sendLegit(mc.player, cadence.legitRatio());

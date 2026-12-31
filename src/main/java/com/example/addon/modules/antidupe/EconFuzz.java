@@ -13,7 +13,7 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.StringSetting;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 
 /**
  * AUDIT: Economy Value Fuzzer
@@ -107,7 +107,7 @@ public class EconFuzz extends Module {
 
         lastValue = values[index % values.length];
         info("[%d/%d] %s", (index % values.length) + 1, values.length, command.get().replace("{n}", "\"" + lastValue + "\""));
-        mc.player.networkHandler.sendChatCommand(command.get().replace("{n}", lastValue));
+        mc.player.connection.sendCommand(command.get().replace("{n}", lastValue));
         packetsSent++;
         obs.markFired();
 
@@ -131,7 +131,7 @@ public class EconFuzz extends Module {
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
         obs.onReceive(event.packet);
-        if (!(event.packet instanceof GameMessageS2CPacket msg)) return;
+        if (!(event.packet instanceof ClientboundSystemChatPacket msg)) return;
         String text = msg.content().getString();
         if (!text.isBlank()) info("[Response to '%s'] %s", lastValue, text);
     }

@@ -9,9 +9,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Revision / Sync Exploitation (axis 5, deep)
@@ -96,15 +96,15 @@ public class RevisionAbuse extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.player.currentScreenHandler == null) return;
+        if (mc.player == null || mc.player.containerMenu == null) return;
         ticksActive++;
         obs.tick();
         if (!window.armed()) window.arm();
         if (!window.shouldFire()) return;
 
-        var handler = mc.player.currentScreenHandler;
-        int realSync = handler.syncId;
-        int realRev = handler.getRevision();
+        var handler = mc.player.containerMenu;
+        int realSync = handler.containerId;
+        int realRev = handler.getStateId();
 
         int syncId = realSync;
         int rev;
@@ -116,9 +116,9 @@ public class RevisionAbuse extends Module {
             default -> rev = realRev;
         }
 
-        mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-            syncId, rev, (short) (int) slot.get(), (byte) 0, SlotActionType.QUICK_MOVE,
-            new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+        mc.player.connection.send(new ServerboundContainerClickPacket(
+            syncId, rev, (short) (int) slot.get(), (byte) 0, ContainerInput.QUICK_MOVE,
+            new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
         packetsSent++;
         obs.markFired();
         info("[%s] sent syncId=%d rev=%d (real: sync=%d rev=%d)", mode.get(), syncId, rev, realSync, realRev);

@@ -84,7 +84,7 @@ public class Bhop extends Module {
         obs.tick();
         if (autoSprint.get()) mc.player.setSprinting(true);
 
-        boolean onGround = mc.player.isOnGround();
+        boolean onGround = mc.player.onGround();
 
         // Track landing: reset settle countdown on each new ground contact
         if (!wasOnGround && onGround) {
@@ -98,11 +98,11 @@ public class Bhop extends Module {
             return;
         }
 
-        if (onGround && mc.options.jumpKey.isPressed()) {
+        if (onGround && mc.options.keyJump.isDown()) {
             if (Math.random() < skipProbability.get()) return;
             double jit = (Math.random() * 2 - 1) * jitterVelocity.get();
             double vel = Math.max(0.1, jumpVelocity.get() + jit);
-            mc.player.setVelocity(mc.player.getVelocity().x, vel, mc.player.getVelocity().z);
+            mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, vel, mc.player.getDeltaMovement().z);
             obs.markSent();
         }
     }

@@ -9,12 +9,12 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.vehicle.VehicleInventory;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-import net.minecraft.text.Text;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.world.entity.vehicle.ContainerEntity;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Vehicle-Container Dupe (chest boat / minecart-with-chest persistence race)
@@ -74,7 +74,7 @@ public class VehicleContainerDupe extends Module {
         info("Open a chest boat / minecart-with-chest container, then press the key."); }
 
     private boolean ridingVehicleContainer() {
-        return mc.player != null && mc.player.getVehicle() instanceof VehicleInventory;
+        return mc.player != null && mc.player.getVehicle() instanceof ContainerEntity;
     }
 
     @EventHandler
@@ -93,12 +93,12 @@ public class VehicleContainerDupe extends Module {
         if (!ridingVehicleContainer())
             info("Note: you don't appear to be riding a chest vehicle — make sure the OPEN container is the chest boat/minecart.");
 
-        var handler = mc.player.currentScreenHandler;
-        SlotActionType type = pull.get() == Pull.THROW ? SlotActionType.THROW : SlotActionType.QUICK_MOVE;
+        var handler = mc.player.containerMenu;
+        ContainerInput type = pull.get() == Pull.THROW ? ContainerInput.THROW : ContainerInput.QUICK_MOVE;
         byte button = pull.get() == Pull.THROW ? (byte) 1 : (byte) 0;
-        mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-            handler.syncId, handler.getRevision(), (short) (int) slot.get(), button, type,
-            new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+        mc.player.connection.send(new ServerboundContainerClickPacket(
+            handler.containerId, handler.getStateId(), (short) (int) slot.get(), button, type,
+            new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
         packetsSent++;
         obs.markFired();
         info("Pulled slot %d (%s). Disconnecting in %d ticks (%s).", slot.get(), pull.get(), delay.get(), method.get());
@@ -111,11 +111,11 @@ public class VehicleContainerDupe extends Module {
         if (mc.player == null) return;
         if (method.get() == DisconnectMethod.INVALID_SLOT_KICK) {
             warning("SetCarriedItem(-1) to force a kick.");
-            mc.player.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(-1));
+            mc.player.connection.send(new ServerboundSetCarriedItemPacket(-1));
             packetsSent++;
         } else {
             warning("Clean disconnect (vehicle-container-dupe).");
-            mc.player.networkHandler.getConnection().disconnect(Text.literal("ACAudit: vehicle-container-dupe test"));
+            mc.player.connection.getConnection().disconnect(Component.literal("ACAudit: vehicle-container-dupe test"));
         }
     }
 

@@ -10,10 +10,10 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Drag-Split Race (mid-drag inventory close)
@@ -91,36 +91,36 @@ public class DragSplitRace extends Module {
         wasPressed = p;
         if (!fire) return;
 
-        var handler = mc.player.currentScreenHandler;
-        int syncId = handler.syncId;
-        int rev = handler.getRevision();
+        var handler = mc.player.containerMenu;
+        int syncId = handler.containerId;
+        int rev = handler.getStateId();
         int slots = Math.min(dragSlots.get(), handler.slots.size() - 37);
 
         // Begin right-click drag (button 4 = right-click begin)
-        mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-            syncId, rev, (short) -999, (byte) 4, SlotActionType.QUICK_CRAFT,
-            new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+        mc.player.connection.send(new ServerboundContainerClickPacket(
+            syncId, rev, (short) -999, (byte) 4, ContainerInput.QUICK_CRAFT,
+            new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
 
         // Add each slot to the drag (button 5 = right-click add slot)
         for (int i = 0; i < slots; i++) {
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                syncId, rev, (short) i, (byte) 5, SlotActionType.QUICK_CRAFT,
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+            mc.player.connection.send(new ServerboundContainerClickPacket(
+                syncId, rev, (short) i, (byte) 5, ContainerInput.QUICK_CRAFT,
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
 
         // Close mid-drag (before end packet)
         if (closeAfter.get()) {
-            mc.player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(syncId));
+            mc.player.connection.send(new ServerboundContainerClosePacket(syncId));
             packetsSent++;
         }
 
         // Also send end — if close already processed, this hits after teardown
         if (sendEnd.get()) {
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                syncId, rev, (short) -999, (byte) 6, SlotActionType.QUICK_CRAFT,
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+            mc.player.connection.send(new ServerboundContainerClickPacket(
+                syncId, rev, (short) -999, (byte) 6, ContainerInput.QUICK_CRAFT,
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
         obs.markFired();

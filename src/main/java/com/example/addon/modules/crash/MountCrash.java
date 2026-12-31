@@ -7,12 +7,12 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.packet.c2s.play.PlayerInputC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.util.PlayerInput;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.phys.EntityHitResult;
 
 /**
  * AUDIT: Mount / Dismount Crash
@@ -75,20 +75,20 @@ public class MountCrash extends Module {
         gr.tick();
         if (!cadence.shouldFire()) return;
         Entity vehicle = mc.player.getVehicle();
-        Entity looked = (mc.crosshairTarget instanceof EntityHitResult ehr) ? ehr.getEntity() : null;
+        Entity looked = (mc.hitResult instanceof EntityHitResult ehr) ? ehr.getEntity() : null;
 
         for (int i = 0; i < perTick.get(); i++) {
             if (vehicle != null) {
                 // PlayerInput sneak=true → dismount trigger; rapid sneak on/off cycles the dismount path
-                mc.player.networkHandler.sendPacket(new PlayerInputC2SPacket(
-                    new PlayerInput(false, false, false, false, false, true, false)));
+                mc.player.connection.send(new ServerboundPlayerInputPacket(
+                    new Input(false, false, false, false, false, true, false)));
                 packetsSent++;
-                mc.player.networkHandler.sendPacket(new PlayerInputC2SPacket(PlayerInput.DEFAULT));
+                mc.player.connection.send(new ServerboundPlayerInputPacket(Input.EMPTY));
                 packetsSent++;
             }
             if (interactToo.get() && looked != null) {
-                mc.player.networkHandler.sendPacket(
-                    PlayerInteractEntityC2SPacket.interact(looked, mc.player.isSneaking(), Hand.MAIN_HAND));
+                mc.player.connection.send(
+                    new ServerboundInteractPacket(looked.getId(), InteractionHand.MAIN_HAND, net.minecraft.world.phys.Vec3.ZERO, mc.player.isShiftKeyDown()));
                 packetsSent++;
             }
         }

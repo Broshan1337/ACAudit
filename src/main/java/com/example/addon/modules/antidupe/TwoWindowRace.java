@@ -10,11 +10,11 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.s2c.play.InventoryS2CPacket;
-import net.minecraft.network.packet.s2c.play.ScreenHandlerSlotUpdateS2CPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Two-Window Race
@@ -86,11 +86,11 @@ public class TwoWindowRace extends Module {
         obs.onActivate(); preStress.onActivate(this);
     }
 
-    private SlotActionType act() {
+    private ContainerInput act() {
         return switch (action.get()) {
-            case PICKUP -> SlotActionType.PICKUP;
-            case QUICK_MOVE -> SlotActionType.QUICK_MOVE;
-            case THROW -> SlotActionType.THROW;
+            case PICKUP -> ContainerInput.PICKUP;
+            case QUICK_MOVE -> ContainerInput.QUICK_MOVE;
+            case THROW -> ContainerInput.THROW;
         };
     }
 
@@ -105,18 +105,18 @@ public class TwoWindowRace extends Module {
         else { boolean p = key.get().isPressed(); fire = p && !wasPressed; wasPressed = p; }
         if (!fire) return;
 
-        int syncId = mc.player.currentScreenHandler.syncId;
-        int rev = mc.player.currentScreenHandler.getRevision();
+        int syncId = mc.player.containerMenu.containerId;
+        int rev = mc.player.containerMenu.getStateId();
 
-        int playerSyncId = mc.player.playerScreenHandler.syncId;
+        int playerSyncId = mc.player.inventoryMenu.containerId;
         for (int i = 0; i < attempts.get(); i++) {
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
+            mc.player.connection.send(new ServerboundContainerClickPacket(
                 syncId, rev, (short) (int) containerSlot.get(), (byte) 0, act(),
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
+            mc.player.connection.send(new ServerboundContainerClickPacket(
                 playerSyncId, rev, (short) (int) playerSlot.get(), (byte) 0, act(),
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
         obs.markFired();
@@ -134,10 +134,10 @@ public class TwoWindowRace extends Module {
     @EventHandler
     private void onReceivePacket(PacketEvent.Receive event) {
         obs.onReceive(event.packet);
-        if (event.packet instanceof ScreenHandlerSlotUpdateS2CPacket p)
-            info("Server updated slot %d → %s (syncId %d)", p.getSlot(), p.getStack().getName().getString(), p.getSyncId());
-        else if (event.packet instanceof InventoryS2CPacket p)
-            info("Server resynced inventory (syncId %d, %d slots)", p.syncId(), p.contents().size());
+        if (event.packet instanceof ClientboundContainerSetSlotPacket p)
+            info("Server updated slot %d → %s (syncId %d)", p.getSlot(), p.getItem().getHoverName().getString(), p.getContainerId());
+        else if (event.packet instanceof ClientboundContainerSetContentPacket p)
+            info("Server resynced inventory (syncId %d, %d slots)", p.containerId(), p.items().size());
     }
 
     @EventHandler

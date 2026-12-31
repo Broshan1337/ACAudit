@@ -8,9 +8,8 @@ import meteordevelopment.meteorclient.gui.widgets.containers.WTable;
 import meteordevelopment.meteorclient.gui.widgets.input.WTextBox;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.network.packet.Packet;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.Packet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -63,7 +62,7 @@ public class PacketDetailScreen extends WindowScreen {
         copy.action = () -> {
             StringBuilder sb = new StringBuilder(PacketDump.typeName(packet)).append('\n');
             for (PacketDump.FieldView f : PacketDump.fields(packet)) sb.append(f.name()).append(" = ").append(f.value()).append('\n');
-            MinecraftClient.getInstance().keyboard.setClipboard(sb.toString());
+            Minecraft.getInstance().keyboardHandler.setClipboard(sb.toString());
             status = "Copied to clipboard."; reload();
         };
         boolean isBlocked = PacketBlock.isBlocked(packet.getClass().getName());
@@ -180,5 +179,5 @@ public class PacketDetailScreen extends WindowScreen {
         try { return Integer.parseInt(box.get().trim()); } catch (NumberFormatException e) { return def; }
     }
 
-    private void back() { MinecraftClient.getInstance().setScreen(new PacketInspectorScreen()); }
+    private void back() { Minecraft.getInstance().gui.setScreen(new PacketInspectorScreen()); }
 }

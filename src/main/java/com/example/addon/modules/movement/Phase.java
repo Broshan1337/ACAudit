@@ -8,7 +8,7 @@ import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 /**
  * AUDIT: Phase (noclip through blocks)
@@ -110,16 +110,16 @@ public class Phase extends Module {
                 ? baseStep * (1.0 + (Math.random() * 2 - 1) * variance)
                 : baseStep;
             if (clampLegalSteps.get()) effectiveStep = Math.min(effectiveStep, 0.29); // keep each delta legal
-            double packetYaw = Math.toRadians(mc.player.getYaw()
+            double packetYaw = Math.toRadians(mc.player.getYRot()
                 + (drift > 0 ? (Math.random() * 2 - 1) * drift : 0));
             x += -Math.sin(packetYaw) * effectiveStep;
             z +=  Math.cos(packetYaw) * effectiveStep;
-            mc.player.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(
+            mc.player.connection.send(new ServerboundMovePlayerPacket.Pos(
                 x, y, z, true, false));
             packetsSent++;
         }
 
-        mc.player.setPosition(x, y, z);
+        mc.player.setPos(x, y, z);
         obs.markSent();
         info("Phased %.1f blocks.", distance.get());
     }

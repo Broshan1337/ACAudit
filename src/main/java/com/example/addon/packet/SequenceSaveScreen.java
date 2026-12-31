@@ -7,8 +7,7 @@ import meteordevelopment.meteorclient.gui.widgets.containers.WTable;
 import meteordevelopment.meteorclient.gui.widgets.input.WTextBox;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.client.MinecraftClient;
-
+import net.minecraft.client.Minecraft;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -46,7 +45,7 @@ public class SequenceSaveScreen extends WindowScreen {
             reload();
         };
         WButton back = add(theme.button("Back to inspector")).widget();
-        back.action = () -> MinecraftClient.getInstance().setScreen(new PacketInspectorScreen());
+        back.action = () -> Minecraft.getInstance().gui.setScreen(new PacketInspectorScreen());
 
         if (!status.isBlank()) add(theme.label(status));
     }

@@ -7,14 +7,13 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import java.util.Random;
 
 /**
@@ -77,8 +76,8 @@ public class InteractCrash extends Module {
             "Sends block/item interaction packets at random or out-of-bounds positions.");
     }
 
-    private Vec3d randomPos() {
-        return new Vec3d(random.nextInt(0xFFFFFF), 255, random.nextInt(0xFFFFFF));
+    private Vec3 randomPos() {
+        return new Vec3(random.nextInt(0xFFFFFF), 255, random.nextInt(0xFFFFFF));
     }
 
     @Override
@@ -96,23 +95,23 @@ public class InteractCrash extends Module {
         switch (mode.get()) {
             case NoCom -> {
                 for (int i = 0; i < amount.get(); i++) {
-                    Vec3d p = randomPos();
-                    mc.player.networkHandler.sendPacket(new PlayerInteractBlockC2SPacket(
-                        Hand.MAIN_HAND, new BlockHitResult(p, Direction.DOWN, BlockPos.ofFloored(p), false), 0));
+                    Vec3 p = randomPos();
+                    mc.player.connection.send(new ServerboundUseItemOnPacket(
+                        InteractionHand.MAIN_HAND, new BlockHitResult(p, Direction.DOWN, BlockPos.containing(p), false), 0));
             packetsSent++;
                 }
             }
             case OOB -> {
-                Vec3d oob = new Vec3d(Double.POSITIVE_INFINITY, 255, Double.NEGATIVE_INFINITY);
+                Vec3 oob = new Vec3(Double.POSITIVE_INFINITY, 255, Double.NEGATIVE_INFINITY);
                 for (int i = 0; i < amount.get(); i++) {
-                    mc.player.networkHandler.sendPacket(new PlayerInteractBlockC2SPacket(
-                        Hand.MAIN_HAND, new BlockHitResult(oob, Direction.DOWN, BlockPos.ofFloored(oob), false), 0));
+                    mc.player.connection.send(new ServerboundUseItemOnPacket(
+                        InteractionHand.MAIN_HAND, new BlockHitResult(oob, Direction.DOWN, BlockPos.containing(oob), false), 0));
                     packetsSent++;
                 }
             }
             case Item -> {
                 for (int i = 0; i < amount.get(); i++) {
-                    mc.player.networkHandler.sendPacket(new PlayerInteractItemC2SPacket(Hand.MAIN_HAND, 0, 0f, 0f));
+                    mc.player.connection.send(new ServerboundUseItemPacket(InteractionHand.MAIN_HAND, 0, 0f, 0f));
                     packetsSent++;
                 }
             }

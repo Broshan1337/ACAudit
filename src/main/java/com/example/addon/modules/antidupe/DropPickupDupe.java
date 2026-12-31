@@ -9,9 +9,9 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * AUDIT: Drop + Pickup Dupe (stale-revision THROW / PICKUP race)
@@ -95,11 +95,11 @@ public class DropPickupDupe extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.player.currentScreenHandler == null) return;
+        if (mc.player == null || mc.player.containerMenu == null) return;
         ticksActive++;
         obs.tick();
-        int syncId = mc.player.currentScreenHandler.syncId;
-        int rev = staleRevision.get() ? 0 : mc.player.currentScreenHandler.getRevision();
+        int syncId = mc.player.containerMenu.containerId;
+        int rev = staleRevision.get() ? 0 : mc.player.containerMenu.getStateId();
 
         short slot;
         if (mode.get() == Mode.FIXED) {
@@ -109,14 +109,14 @@ public class DropPickupDupe extends Module {
             slotIdx++;
         }
 
-        mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-            syncId, rev, slot, (byte) 0, SlotActionType.THROW,
-            new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+        mc.player.connection.send(new ServerboundContainerClickPacket(
+            syncId, rev, slot, (byte) 0, ContainerInput.THROW,
+            new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
         packetsSent++;
         for (int i = 0; i < pickupBurst.get(); i++) {
-            mc.player.networkHandler.sendPacket(new ClickSlotC2SPacket(
-                syncId, rev, slot, (byte) 0, SlotActionType.PICKUP,
-                new Int2ObjectOpenHashMap<>(), ItemStackHash.EMPTY));
+            mc.player.connection.send(new ServerboundContainerClickPacket(
+                syncId, rev, slot, (byte) 0, ContainerInput.PICKUP,
+                new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             packetsSent++;
         }
         obs.markFired();

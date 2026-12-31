@@ -5,11 +5,10 @@ import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.common.CommonPongC2SPacket;
-import net.minecraft.network.packet.s2c.common.CommonPingS2CPacket;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ClientboundPingPacket;
+import net.minecraft.network.protocol.common.ServerboundPongPacket;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -51,7 +50,7 @@ import java.util.function.Consumer;
  * onReceive, routes its Pong sends through onPongSend(), and prints report().
  */
 public final class TransactionAnchor {
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
 
     private final Setting<Boolean> track;
     private final Setting<Integer> injectMs;
@@ -110,9 +109,9 @@ public final class TransactionAnchor {
     /** Forward every inbound packet. Returns true if it was a transaction ping. */
     public boolean onReceive(Object packet) {
         if (!track.get()) return false;
-        if (packet instanceof CommonPingS2CPacket p) {
+        if (packet instanceof ClientboundPingPacket p) {
             seen++;
-            lastId = p.getParameter();
+            lastId = p.getId();
             if (ticksSinceLast >= 0) {
                 cadence = cadence < 0 ? ticksSinceLast : cadence * 0.7 + ticksSinceLast * 0.3;
             }
@@ -131,7 +130,7 @@ public final class TransactionAnchor {
     public boolean onPongSend(PacketEvent.Send event) {
         int base = injectOverrideMs >= 0 ? injectOverrideMs : injectMs.get();
         if (!track.get() || base <= 0) return false;
-        if (!(event.packet instanceof CommonPongC2SPacket)) return false;
+        if (!(event.packet instanceof ServerboundPongPacket)) return false;
         lastSend = event;
         long jit = jitterMs.get() > 0 ? (long) ((Math.random() * 2 - 1) * jitterMs.get()) : 0;
         long delay = Math.max(0, base + jit);
@@ -148,7 +147,7 @@ public final class TransactionAnchor {
         while (!queue.isEmpty() && queue.peek().releaseAt() <= now) {
             Packet<?> p = queue.poll().packet();
             if (lastSend != null) lastSend.sendSilently(p);
-            else if (mc.player != null) mc.player.networkHandler.getConnection().send(p);
+            else if (mc.player != null) mc.player.connection.getConnection().send(p);
         }
     }
 
@@ -164,7 +163,7 @@ public final class TransactionAnchor {
         while (!queue.isEmpty()) {
             Packet<?> p = queue.poll().packet();
             if (lastSend != null) lastSend.sendSilently(p);
-            else if (mc.player != null) mc.player.networkHandler.getConnection().send(p);
+            else if (mc.player != null) mc.player.connection.getConnection().send(p);
         }
     }
 
